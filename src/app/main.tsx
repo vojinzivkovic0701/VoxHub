@@ -12,7 +12,8 @@ export default function Main() {
   const [apartmentsOpen, setApartmentsOpen] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const insets = useSafeAreaInsets();
-  const { role } = useLocalSearchParams();
+  const [chatOpen, setChatOpen] = useState(false);
+  const { role, name } = useLocalSearchParams();
 
   return (
     <SafeAreaView style={styles.container}>
@@ -20,7 +21,7 @@ export default function Main() {
       {sidebarOpen && (
         <View style={styles.sidebar}>
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>VoxHub</Text>
+            <Text style={styles.headerTitle}>{name || "VoxHub"}</Text>
             <Text style={styles.headerRole}>{role || "Korisnik"}</Text>
             <Pressable
               onPress={() => setSidebarOpen(false)}
@@ -62,6 +63,38 @@ export default function Main() {
                 <Text style={styles.sectionTitle}>🛠️ Tech Support</Text>
               </View>
             </Pressable>
+
+            {/* #Radnici - Vlasnik i Radnik */}
+            {(role === "Vlasnik" || role === "Radnik") && (
+              <Pressable onPress={() => alert("#Radnici")}>
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}># Radnici</Text>
+                </View>
+              </Pressable>
+            )}
+            {/* Chat - svi */}
+            <Pressable onPress={() => setChatOpen(!chatOpen)}>
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>💬 Chat</Text>
+              </View>
+            </Pressable>
+
+            {chatOpen && (
+              <View style={styles.items}>
+                <Text style={styles.item}>Chat Zlatibor</Text>
+                <Text style={styles.item}>Chat Beograd</Text>
+                <Text style={styles.item}>Chat Novi Sad</Text>
+              </View>
+            )}
+
+            {/* Favorites - samo Turista */}
+            {role === "Turista" && (
+              <Pressable onPress={() => alert("Favorites")}>
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>⭐ Favorites</Text>
+                </View>
+              </Pressable>
+            )}
           </ScrollView>
 
           <Pressable style={styles.logout} onPress={() => router.replace("/")}>
