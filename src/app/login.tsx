@@ -10,9 +10,11 @@ export default function Login() {
   const [name, setName] = useState("");
 
   const handleSubmit = () => {
+    const userName = name || email.split("@")[0];
+
     router.replace({
-      pathname: "/main",
-      params: { role, name: name || email.split("@")[0] },
+      pathname: "/enter-city",
+      params: { role, name: userName },
     });
   };
 
