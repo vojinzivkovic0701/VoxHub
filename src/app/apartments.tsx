@@ -1307,7 +1307,11 @@ const styles = StyleSheet.create({
     width: 48,
     alignItems: "center",
   },
-  filterBtnText: { color: "white", fontSize: 18, fontWeight: "bold" },
+  filterBtnText: {
+    color: "white",
+    fontSize: 18,
+    fontWeight: "bold",
+  },
   sortButton: {
     backgroundColor: "#007bff",
     padding: 12,
@@ -1315,7 +1319,11 @@ const styles = StyleSheet.create({
     width: 48,
     alignItems: "center",
   },
-  sortText: { color: "white", fontSize: 18, fontWeight: "bold" },
+  sortText: {
+    color: "white",
+    fontSize: 18,
+    fontWeight: "bold",
+  },
   sortMenu: {
     position: "absolute",
     top: 52,
@@ -1328,8 +1336,15 @@ const styles = StyleSheet.create({
     elevation: 50,
     minWidth: 140,
   },
-  sortOption: { paddingVertical: 12, paddingHorizontal: 16, fontSize: 15 },
-  sortOptionActive: { backgroundColor: "#f0f7ff", fontWeight: "600" },
+  sortOption: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    fontSize: 15,
+  },
+  sortOptionActive: {
+    backgroundColor: "#f0f7ff",
+    fontWeight: "600",
+  },
   rentBuyRow: {
     flexDirection: "row",
     marginTop: 12,
@@ -1344,9 +1359,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 8,
   },
-  rentBuyActive: { backgroundColor: "#007bff" },
-  rentBuyText: { fontWeight: "600", color: "#555" },
-  rentBuyTextActive: { color: "white" },
+  rentBuyActive: {
+    backgroundColor: "#007bff",
+  },
+  rentBuyText: {
+    fontWeight: "600",
+    color: "#555",
+  },
+  rentBuyTextActive: {
+    color: "white",
+  },
   filtersBox: {
     backgroundColor: "white",
     marginHorizontal: 16,
@@ -1356,8 +1378,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#ddd",
   },
-  filterTitle: { fontSize: 16, fontWeight: "bold", marginBottom: 12 },
-  filterRow: { flexDirection: "row", gap: 10, marginBottom: 10 },
+  filterTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+    marginBottom: 12,
+  },
+  filterRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 10,
+  },
   filterInput: {
     flex: 1,
     borderWidth: 1,
@@ -1366,7 +1396,11 @@ const styles = StyleSheet.create({
     padding: 10,
     fontSize: 14,
   },
-  filterLabel: { fontWeight: "600", marginTop: 8, marginBottom: 6 },
+  filterLabel: {
+    fontWeight: "600",
+    marginTop: 8,
+    marginBottom: 6,
+  },
   dateBtn: {
     flex: 1,
     borderWidth: 1,
@@ -1375,7 +1409,10 @@ const styles = StyleSheet.create({
     padding: 12,
     alignItems: "center",
   },
-  dateBtnText: { fontSize: 14, color: "#333" },
+  dateBtnText: {
+    fontSize: 14,
+    color: "#333",
+  },
   propertyTypes: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1388,9 +1425,16 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: "#f0f0f0",
   },
-  propBtnActive: { backgroundColor: "#007bff" },
-  propText: { fontSize: 14 },
-  propTextActive: { color: "white", fontWeight: "600" },
+  propBtnActive: {
+    backgroundColor: "#007bff",
+  },
+  propText: {
+    fontSize: 14,
+  },
+  propTextActive: {
+    color: "white",
+    fontWeight: "600",
+  },
   sliderButtons: {
     flexDirection: "row",
     justifyContent: "center",
@@ -1405,7 +1449,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  sliderBtnText: { fontSize: 20, fontWeight: "bold" },
+  sliderBtnText: {
+    fontSize: 20,
+    fontWeight: "bold",
+  },
   applyFilterBtn: {
     backgroundColor: "#28a745",
     padding: 12,
@@ -1413,7 +1460,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 8,
   },
-  applyFilterText: { color: "white", fontWeight: "bold" },
+  applyFilterText: {
+    color: "white",
+    fontWeight: "bold",
+  },
   cityTitle: {
     fontSize: 20,
     fontWeight: "bold",
@@ -1437,7 +1487,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 10,
   },
-  cardName: { fontWeight: "600", textAlign: "center" },
+  cardName: {
+    fontWeight: "600",
+    textAlign: "center",
+  },
   cardPrice: {
     fontSize: 13,
     color: "#28a745",
@@ -1457,10 +1510,23 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#ddd",
   },
-  halfButton: { flex: 1, padding: 14, borderRadius: 8, alignItems: "center" },
-  addBtn: { backgroundColor: "#28a745" },
-  deleteBtn: { backgroundColor: "#dc3545" },
-  addButtonText: { color: "white", fontWeight: "bold", fontSize: 15 },
+  halfButton: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  addBtn: {
+    backgroundColor: "#28a745",
+  },
+  deleteBtn: {
+    backgroundColor: "#dc3545",
+  },
+  addButtonText: {
+    color: "white",
+    fontWeight: "bold",
+    fontSize: 15,
+  },
   detailsTitle: {
     fontSize: 24,
     fontWeight: "bold",
@@ -1474,14 +1540,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 16,
   },
-  detailsSection: { paddingHorizontal: 16, marginBottom: 20 },
+  detailsSection: {
+    paddingHorizontal: 16,
+    marginBottom: 20,
+  },
   detailsLabel: {
     fontSize: 16,
     fontWeight: "600",
     marginBottom: 6,
     color: "#333",
   },
-  detailsValue: { fontSize: 15, color: "#555", lineHeight: 22 },
+  detailsValue: {
+    fontSize: 15,
+    color: "#555",
+    lineHeight: 22,
+  },
   calendarCard: {
     backgroundColor: "white",
     borderRadius: 16,
@@ -1500,8 +1573,16 @@ const styles = StyleSheet.create({
     maxWidth: 380,
     marginBottom: 16,
   },
-  monthTitle: { fontSize: 18, fontWeight: "600", textTransform: "capitalize" },
-  navArrow: { fontSize: 24, paddingHorizontal: 16, color: "#007bff" },
+  monthTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+    textTransform: "capitalize",
+  },
+  navArrow: {
+    fontSize: 24,
+    paddingHorizontal: 16,
+    color: "#007bff",
+  },
   monthPicker: {
     position: "absolute",
     top: 50,
@@ -1521,13 +1602,35 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 12,
   },
-  yearArrow: { fontSize: 20, color: "#007bff", padding: 8 },
-  yearText: { fontSize: 16, fontWeight: "600" },
-  monthsGrid: { flexDirection: "row", flexWrap: "wrap" },
-  monthItem: { width: "33.33%", padding: 8, alignItems: "center" },
-  monthItemActive: { backgroundColor: "#007bff", borderRadius: 8 },
-  monthOption: { fontSize: 14 },
-  monthOptionActive: { color: "white", fontWeight: "600" },
+  yearArrow: {
+    fontSize: 20,
+    color: "#007bff",
+    padding: 8,
+  },
+  yearText: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  monthsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  monthItem: {
+    width: "33.33%",
+    padding: 8,
+    alignItems: "center",
+  },
+  monthItemActive: {
+    backgroundColor: "#007bff",
+    borderRadius: 8,
+  },
+  monthOption: {
+    fontSize: 14,
+  },
+  monthOptionActive: {
+    color: "white",
+    fontWeight: "600",
+  },
   calendar: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -1552,12 +1655,31 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     paddingVertical: 4,
   },
-  dayFree: { backgroundColor: "#4CAF50" },
-  dayBooked: { backgroundColor: "#e53935" },
-  dayOther: { backgroundColor: "#e0e0e0" },
-  dayText: { color: "white", fontWeight: "600", fontSize: 16 },
-  dayTextOther: { color: "#999", fontWeight: "600", fontSize: 16 },
-  priceText: { color: "white", fontSize: 11, marginTop: 2, opacity: 0.9 },
+  dayFree: {
+    backgroundColor: "#4CAF50",
+  },
+  dayBooked: {
+    backgroundColor: "#e53935",
+  },
+  dayOther: {
+    backgroundColor: "#e0e0e0",
+  },
+  dayText: {
+    color: "white",
+    fontWeight: "600",
+    fontSize: 16,
+  },
+  dayTextOther: {
+    color: "#999",
+    fontWeight: "600",
+    fontSize: 16,
+  },
+  priceText: {
+    color: "white",
+    fontSize: 11,
+    marginTop: 2,
+    opacity: 0.9,
+  },
   editButton: {
     backgroundColor: "#6c757d",
     paddingVertical: 10,
@@ -1565,7 +1687,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginTop: 16,
   },
-  editButtonText: { color: "white", fontWeight: "600", fontSize: 15 },
+  editButtonText: {
+    color: "white",
+    fontWeight: "600",
+    fontSize: 15,
+  },
   addGuestButton: {
     backgroundColor: "#007bff",
     paddingVertical: 12,
@@ -1573,15 +1699,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginTop: 12,
   },
-  addGuestText: { color: "white", fontWeight: "600", fontSize: 16 },
+  addGuestText: {
+    color: "white",
+    fontWeight: "600",
+    fontSize: 16,
+  },
   formHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 20,
   },
-  formTitle: { fontSize: 18, fontWeight: "bold" },
-  closeForm: { fontSize: 20, color: "#666", padding: 4 },
+  formTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+  closeForm: {
+    fontSize: 20,
+    color: "#666",
+    padding: 4,
+  },
   formLabel: {
     fontWeight: "600",
     marginTop: 12,
@@ -1602,8 +1739,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 8,
   },
-  imageButtonText: { color: "white", fontWeight: "600" },
-  previewImage: { width: 80, height: 80, borderRadius: 8, marginRight: 8 },
+  imageButtonText: {
+    color: "white",
+    fontWeight: "600",
+  },
+  previewImage: {
+    width: 80,
+    height: 80,
+    borderRadius: 8,
+    marginRight: 8,
+  },
   saveGuestButton: {
     backgroundColor: "#28a745",
     padding: 14,
@@ -1611,7 +1756,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 16,
   },
-  saveGuestText: { color: "white", fontWeight: "bold", fontSize: 16 },
+  saveGuestText: {
+    color: "white",
+    fontWeight: "bold",
+    fontSize: 16,
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
@@ -1636,7 +1785,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     textTransform: "capitalize",
   },
-  miniCalendar: { flexDirection: "row", flexWrap: "wrap" },
+  miniCalendar: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
   miniDayHeader: {
     width: "14.28%",
     textAlign: "center",
@@ -1652,11 +1804,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 4,
   },
-  miniDayFree: { backgroundColor: "#4CAF50" },
-  miniDayDisabled: { backgroundColor: "#f0f0f0" },
-  miniDayText: { color: "white", fontWeight: "600" },
-  miniDayTextOther: { color: "#999" },
-  closeModalBtn: { marginTop: 16, alignItems: "center", padding: 10 },
+  miniDayFree: {
+    backgroundColor: "#4CAF50",
+  },
+  miniDayDisabled: {
+    backgroundColor: "#f0f0f0",
+  },
+  miniDayText: {
+    color: "white",
+    fontWeight: "600",
+  },
+  miniDayTextOther: {
+    color: "#999",
+  },
+  closeModalBtn: {
+    marginTop: 16,
+    alignItems: "center",
+    padding: 10,
+  },
   deleteOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
@@ -1671,7 +1836,11 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     maxHeight: "80%",
   },
-  deleteItem: { padding: 14, borderBottomWidth: 1, borderBottomColor: "#eee" },
+  deleteItem: {
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "#eee",
+  },
   rightSidebar: {
     width: 320,
     backgroundColor: "white",
@@ -1686,9 +1855,20 @@ const styles = StyleSheet.create({
     backgroundColor: "#eee",
     borderRadius: 20,
   },
-  rightTitle: { fontSize: 20, fontWeight: "bold", marginBottom: 16 },
-  label: { fontWeight: "600", marginTop: 12, color: "#555" },
-  value: { fontSize: 16, marginTop: 4 },
+  rightTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    marginBottom: 16,
+  },
+  label: {
+    fontWeight: "600",
+    marginTop: 12,
+    color: "#555",
+  },
+  value: {
+    fontSize: 16,
+    marginTop: 4,
+  },
   mapPlaceholder: {
     height: 150,
     backgroundColor: "#e0e0e0",
@@ -1704,7 +1884,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 20,
   },
-  detailsButtonText: { color: "white", fontWeight: "bold" },
+  detailsButtonText: {
+    color: "white",
+    fontWeight: "bold",
+  },
   inlineHamburger: {
     backgroundColor: "#1a1a1a",
     paddingHorizontal: 12,
@@ -1712,5 +1895,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginRight: 8,
   },
-  hamburgerText: { color: "white", fontSize: 20 },
+  hamburgerText: {
+    color: "white",
+    fontSize: 20,
+  },
 });
