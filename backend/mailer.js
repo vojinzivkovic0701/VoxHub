@@ -3,16 +3,16 @@ const nodemailer = require("nodemailer");
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
-    user: "vojin.zivkovic0701@gmail.com",
-    pass: "gkja oadw bxnr gsju",
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
   },
 });
 
 const sendVerificationEmail = async (email, token) => {
-  const verificationLink = `http://localhost:5000/verify-email?token=${token}`;
+  const verificationLink = `https://voxhub.onrender.com/verify-email?token=${token}`;
 
   const mailOptions = {
-    from: "tvoj.email@gmail.com",
+    from: process.env.EMAIL_USER,
     to: email,
     subject: "VoxHub - Verifikacija naloga",
     html: `

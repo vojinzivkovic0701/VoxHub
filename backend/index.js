@@ -90,7 +90,7 @@ app.post("/register", async (req, res) => {
     );
 
     // Pošalji verifikacioni mejl
-    const verificationLink = `http://192.168.1.67:5000/verify-email?token=${verificationToken}`;
+    const verificationLink = `https://voxhub.onrender.com/verify-email?token=${verificationToken}`;
 
     const mailOptions = {
       from: process.env.EMAIL_USER,
@@ -254,7 +254,7 @@ app.post("/send-access-email", async (req, res) => {
       <h2>Pozdrav,</h2>
       <p>Vlasnik <strong>${ownerName || "nekretnine"}</strong> ti je poslao pristup za apartman <strong>${apartmentName}</strong>.</p>
       <p>Klikni na dugme ispod da prihvatiš pristup:</p>
-      <a href="http://localhost:8081/accept-access?apartmentId=${apartmentId}&email=${encodeURIComponent(workerEmail)}" 
+      <a href="https://voxhub.onrender.com/accept-access?apartmentId=${apartmentId}&email=${encodeURIComponent(workerEmail)}" 
          style="display:inline-block;padding:12px 24px;background:#007bff;color:white;text-decoration:none;border-radius:6px;margin:10px 0;">
         Prihvati pristup
       </a>

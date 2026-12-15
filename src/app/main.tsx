@@ -92,7 +92,7 @@ export default function Main() {
   useEffect(() => {
     const loadApartments = async () => {
       try {
-        let url = "http://localhost:5000/apartments";
+        let url = "https://voxhub.onrender.com/apartments";
 
         // Ako je vlasnik, šalji njegov ID
         if (role === "vlasnik" && userId) {

@@ -74,7 +74,7 @@ export default function Apartments({
 
     try {
       const response = await fetch(
-        `http://localhost:5000/apartments/${apartmentToDelete.id}`,
+        `https://voxhub.onrender.com/apartments/${apartmentToDelete.id}`,
         { method: "DELETE" }
       );
 
@@ -101,7 +101,7 @@ export default function Apartments({
 
     setSendingEmail(true);
     try {
-      const res = await fetch("http://localhost:5000/send-access-email", {
+      const res = await fetch("https://voxhub.onrender.com/send-access-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -332,7 +332,7 @@ export default function Apartments({
     }
 
     try {
-      const res = await fetch("http://localhost:5000/apartments", {
+      const res = await fetch("https://voxhub.onrender.com/apartments", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

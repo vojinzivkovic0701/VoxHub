@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 
-const API = "http://192.168.1.67:5000";
+const API = "https://voxhub.onrender.com";
 
 export default function Login() {
   const { role } = useLocalSearchParams();
