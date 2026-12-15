@@ -1,6 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
+  Alert,
   Image,
   Modal,
   Platform,
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import ApartmentDetails from "./apartmentDetails";
 
 type Apartment = {
   id: number;
@@ -38,6 +40,11 @@ type Props = {
   onOpenSidebar: () => void;
   onEditPrice?: () => void;
   filterType?: "rent" | "buy";
+  favorites: number[];
+  setFavorites: React.Dispatch<React.SetStateAction<number[]>>;
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  userId?: number | string | null; // ← dodaj ovo
 };
 
 export default function Apartments({
@@ -46,102 +53,92 @@ export default function Apartments({
   onOpenSidebar,
   onEditPrice,
   filterType = "rent",
-  selectedApartment, // dodaj ovo
-  setSelectedApartment, // i ovo
+  selectedApartment,
+  setSelectedApartment,
+  favorites,
+  setFavorites,
+  apartments,
+  setApartments,
+  sidebarOpen,
+  setSidebarOpen,
+  userId,
 }: any) {
-  const [apartments, setApartments] = useState<Apartment[]>([
-    {
-      id: 1,
-      name: "Apartman Zlatibor 1",
-      city: "Zlatibor",
-      location: "Zlatibor, Centar",
-      description: "Lep apartman sa pogledom na planinu.",
-      images: [],
-      ownerName: "Petar",
-      ownerEmail: "petar@mail.com",
-      ownerPhone: "064111222",
-      type: "Apartman",
-      pricePerNight: 80,
-      rooms: 2,
-      beds: 4,
-      forSale: false,
-    },
-    {
-      id: 2,
-      name: "Apartman Zlatibor 2",
-      city: "Zlatibor",
-      location: "Zlatibor",
-      description: "Udoban studio.",
-      images: [],
-      ownerName: "",
-      ownerEmail: "",
-      ownerPhone: "",
-      type: "Studio",
-      pricePerNight: 50,
-      rooms: 1,
-      beds: 2,
-      forSale: false,
-    },
-    {
-      id: 3,
-      name: "Apartman Beograd 1",
-      city: "Beograd",
-      location: "Beograd",
-      description: "Moderan apartman.",
-      images: [],
-      ownerName: "",
-      ownerEmail: "",
-      ownerPhone: "",
-      type: "Apartman",
-      pricePerNight: 90,
-      rooms: 2,
-      beds: 3,
-      forSale: false,
-    },
-    {
-      id: 4,
-      name: "Studio Novi Sad",
-      city: "Novi Sad",
-      location: "Novi Sad",
-      description: "Kompaktan studio.",
-      images: [],
-      ownerName: "",
-      ownerEmail: "",
-      ownerPhone: "",
-      type: "Studio",
-      pricePerNight: 45,
-      rooms: 1,
-      beds: 1,
-      forSale: false,
-    },
-    {
-      id: 5,
-      name: "Kuća Zlatibor",
-      city: "Zlatibor",
-      location: "Zlatibor",
-      description: "Kuća za prodaju.",
-      images: [],
-      ownerName: "",
-      ownerEmail: "",
-      ownerPhone: "",
-      type: "Kuća",
-      pricePerNight: 0,
-      forSale: true,
-    },
-  ]);
-
   const [showDetails, setShowDetails] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [showAddApartment, setShowAddApartment] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [workerEmail, setWorkerEmail] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const deleteApartment = async () => {
+    if (!apartmentToDelete) return;
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/apartments/${apartmentToDelete.id}`,
+        { method: "DELETE" }
+      );
+
+      if (!response.ok) {
+        Alert.alert("Greška", "Nije moguće obrisati");
+        return;
+      }
+
+      setApartments((prev: any) =>
+        prev.filter((apt: any) => apt.id !== apartmentToDelete.id)
+      );
+      setShowDeleteModal(false);
+      setApartmentToDelete(null);
+      Alert.alert("Uspeh", "Nekretnina je obrisana");
+    } catch (err) {
+      Alert.alert("Greška", "Problem sa serverom");
+    }
+  };
+  const sendAccessEmail = async () => {
+    if (!workerEmail || !selectedApartment) {
+      alert("Unesi email radnika");
+      return;
+    }
+
+    setSendingEmail(true);
+    try {
+      const res = await fetch("http://localhost:5000/send-access-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workerEmail,
+          apartmentName: selectedApartment.name,
+          apartmentId: selectedApartment.id,
+          ownerName: selectedApartment.ownerName || "vlasnik",
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        alert("Mejl poslat radniku!");
+        setWorkerEmail("");
+      } else {
+        alert(data.error || "Greška pri slanju");
+      }
+    } catch (err) {
+      alert("Greška u konekciji");
+    } finally {
+      setSendingEmail(false);
+    }
+  };
   const [apartmentToDelete, setApartmentToDelete] = useState<Apartment | null>(
     null
   );
+  const [search, setSearch] = useState("");
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [guestName, setGuestName] = useState("");
-
+  const toggleFavorite = (id: number) => {
+    setFavorites((prev: number[]) =>
+      prev.includes(id) ? prev.filter((f: number) => f !== id) : [...prev, id]
+    );
+  };
+  const [sortType, setSortType] = useState("price-asc");
   const insets = useSafeAreaInsets();
   const calculateNights = (from: string, to: string) => {
     if (!from || !to) return 0;
@@ -177,7 +174,7 @@ export default function Apartments({
   const [currentDate, setCurrentDate] = useState(new Date());
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(currentDate.getFullYear());
-  const isRadnik = role === "Radnik";
+  const isRadnik = role === "radnik";
   const [showFilters, setShowFilters] = useState(false);
   const [rentOrBuy, setRentOrBuy] = useState<"rent" | "buy">("rent");
   const [filterDateFrom, setFilterDateFrom] = useState("");
@@ -188,7 +185,7 @@ export default function Apartments({
   const [filterBeds, setFilterBeds] = useState("");
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [sortOrder, setSortOrder] = useState<"az" | "za">("az");
-
+  const [showMap, setShowMap] = useState(false);
   const [aptName, setAptName] = useState("");
   const [aptImages, setAptImages] = useState<string[]>([]);
   const [aptLocation, setAptLocation] = useState("");
@@ -196,14 +193,35 @@ export default function Apartments({
   const [ownerName, setOwnerName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerPhone, setOwnerPhone] = useState("");
-
+  const [maxGuests, setMaxGuests] = useState("");
+  const [amenities, setAmenities] = useState<string[]>([]);
+  const amenityOptions = [
+    "WiFi",
+    "Parking",
+    "Klima",
+    "Kuhinja",
+    "TV",
+    "Mašina za veš",
+    "Bazen",
+    "Pet-friendly",
+    "Balkon",
+    "Terasa",
+  ];
   const topPadding = Platform.OS === "web" ? 10 : insets.top + 10;
   const selectApartment = (apt: any) => {
     setSelectedApartment(apt);
-    setShowCalendar(true);
-    setShowDetails(false);
+    if (isTurista) {
+      setShowDetails(true);
+      setShowCalendar(false);
+    } else {
+      setShowCalendar(true);
+      setShowDetails(false);
+    }
   };
-
+  const [filterGuests, setFilterGuests] = useState("");
+  const [filterRating, setFilterRating] = useState("");
+  const [filterAmenities, setFilterAmenities] = useState<string[]>([]);
+  const [filterDistance, setFilterDistance] = useState("");
   const months = [
     "Januar",
     "Februar",
@@ -231,8 +249,15 @@ export default function Apartments({
     const selected = new Date(year, month, day);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    selected.setHours(0, 0, 0, 0);
-    return selected >= today;
+    if (selected < today) return false;
+
+    if (selectingDate === "filterTo" && filterDateFrom) {
+      const fromDate = parseDate(filterDateFrom);
+      fromDate.setHours(0, 0, 0, 0);
+      if (selected < fromDate) return false;
+    }
+
+    return true;
   };
 
   const isDateBooked = (day: number, month: number, year: number) => {
@@ -248,6 +273,31 @@ export default function Apartments({
       (r) => date >= parseDate(r.start) && date < parseDate(r.end)
     );
     return range ? range.price : 50;
+  };
+
+  const getCityAttractions = (city: string) => {
+    const data: Record<string, { name: string; type: string }[]> = {
+      Zlatibor: [
+        { name: "Tornik", type: "Skijalište" },
+        { name: "Gold Gondola", type: "Žičara" },
+        { name: "Stopića pećina", type: "Pećina" },
+      ],
+      Beograd: [
+        { name: "Kalemegdan", type: "Tvrđava" },
+        { name: "Skadarlija", type: "Ulica" },
+        { name: "Ada Ciganlija", type: "Jezero" },
+      ],
+      "Novi Sad": [
+        { name: "Petrovaradin", type: "Tvrđava" },
+        { name: "Dunavski park", type: "Park" },
+      ],
+    };
+    return (
+      data[city] || [
+        { name: "Centar grada", type: "Šetnja" },
+        { name: "Lokalna kuhinja", type: "Hrana" },
+      ]
+    );
   };
 
   const pickImages = async () => {
@@ -275,43 +325,59 @@ export default function Apartments({
     );
   };
 
-  const saveApartment = () => {
+  const saveApartment = async () => {
     if (!aptName || !aptLocation || !ownerName || !ownerEmail || !ownerPhone) {
       alert("Popuni sva polja");
       return;
     }
-    setApartments((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        name: aptName,
-        city: extractCity(aptLocation),
-        location: aptLocation,
-        description: aptDescription || "Nema opisa.",
-        images: aptImages,
-        ownerName,
-        ownerEmail,
-        ownerPhone,
-        forSale: rentOrBuy === "buy",
-      },
-    ]);
-    setAptName("");
-    setAptImages([]);
-    setAptLocation("");
-    setAptDescription("");
-    setOwnerName("");
-    setOwnerEmail("");
-    setOwnerPhone("");
-    setShowAddApartment(false);
-    alert("Nekretnina dodata");
-  };
 
-  const deleteApartment = () => {
-    if (!apartmentToDelete) return;
-    setApartments((prev) => prev.filter((a) => a.id !== apartmentToDelete.id));
-    setApartmentToDelete(null);
-    setShowDeleteModal(false);
-    alert("Nekretnina obrisana");
+    try {
+      const res = await fetch("http://localhost:5000/apartments", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          owner_id: userId || null,
+          name: aptName,
+          city: extractCity(aptLocation),
+          address: aptLocation,
+          description: aptDescription || "Nema opisa.",
+          images: aptImages,
+          ownerName,
+          ownerEmail,
+          ownerPhone,
+          forSale: rentOrBuy === "buy",
+          maxGuests: Number(maxGuests) || 1,
+          amenities,
+          type: "Apartman", // ili kako god imaš
+        }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        alert("Nekretnina sačuvana!");
+        setApartments((prev: any[]) => [data, ...prev]);
+
+        // Reset
+        setAptName("");
+        setAptImages([]);
+        setAptLocation("");
+        setAptDescription("");
+        setOwnerName("");
+        setOwnerEmail("");
+        setOwnerPhone("");
+        setMaxGuests("");
+        setAmenities([]);
+        setShowAddApartment(false);
+      } else {
+        alert("Greška: " + (data.error || "Nešto je pošlo po zlu"));
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Greška pri čuvanju");
+    }
   };
 
   const saveGuest = () => {
@@ -351,12 +417,27 @@ export default function Apartments({
   const selectDateFromPicker = (day: number, month: number, year: number) => {
     if (!isDateSelectable(day, month, year)) return;
     const f = formatDate(day, month, year);
+
     if (selectingDate === "checkin") setCheckInDate(f);
     else if (selectingDate === "checkout") setCheckOutDate(f);
     else if (selectingDate === "priceStart") setPriceStartDate(f);
     else if (selectingDate === "priceEnd") setPriceEndDate(f);
-    else if (selectingDate === "filterFrom") setFilterDateFrom(f);
-    else if (selectingDate === "filterTo") setFilterDateTo(f);
+    else if (selectingDate === "filterFrom") {
+      setFilterDateFrom(f);
+    } else if (selectingDate === "filterTo") {
+      if (filterDateFrom) {
+        const fromDate = parseDate(filterDateFrom);
+        const toDate = parseDate(f);
+        if (toDate < fromDate) {
+          Alert.alert("Greška", "Datum do ne može biti pre datuma od");
+          setShowDatePicker(false);
+          setSelectingDate(null);
+          return;
+        }
+      }
+      setFilterDateTo(f);
+    }
+
     setShowDatePicker(false);
     setSelectingDate(null);
   };
@@ -449,17 +530,50 @@ export default function Apartments({
     return days;
   };
 
-  const sortedCities = [...new Set(apartments.map((a) => a.city))].sort(
-    (a, b) => (sortOrder === "az" ? a.localeCompare(b) : b.localeCompare(a))
+  const sortedCities = [...new Set(apartments.map((a: any) => a.city))].sort(
+    (a: any, b: any) =>
+      sortOrder === "az" ? a.localeCompare(b) : b.localeCompare(a)
   );
-  useEffect(() => {
-    if (selectedApartment) {
-      setShowCalendar(true);
-      setShowDetails(false);
-    }
-  }, [selectedApartment]);
+  const getFilteredApartments = () => {
+    return apartments.filter((apt: any) => {
+      // Izdavanje / Prodaja
+      if (rentOrBuy === "rent" && apt.forSale) return false;
+      if (rentOrBuy === "buy" && !apt.forSale) return false;
+
+      // Tip
+      if (filterPropertyType !== "Sve" && apt.type !== filterPropertyType)
+        return false;
+
+      // Cena
+      if (apt.pricePerNight && apt.pricePerNight > filterPrice) return false;
+
+      // Sobe
+      if (filterRooms && apt.rooms && apt.rooms < Number(filterRooms))
+        return false;
+
+      // Kreveti
+      if (filterBeds && apt.beds && apt.beds < Number(filterBeds)) return false;
+
+      // Gosti
+      if (filterGuests && apt.maxGuests && apt.maxGuests < Number(filterGuests))
+        return false;
+
+      // Pretraga
+      if (search) {
+        const q = search.toLowerCase();
+        const match =
+          apt.name?.toLowerCase().includes(q) ||
+          apt.city?.toLowerCase().includes(q) ||
+          apt.location?.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+
+      return true;
+    });
+  };
+
   return (
-    <View style={{ flex: 1, flexDirection: "row", paddingTop: insets.top }}>
+    <View style={{ flex: 1, flexDirection: "row" }}>
       <View style={{ flex: 1 }}>
         {showAddApartment && !isTurista ? (
           <ScrollView style={{ flex: 1, padding: 16 }}>
@@ -528,51 +642,96 @@ export default function Apartments({
               placeholder="+381..."
               keyboardType="phone-pad"
             />
+
+            <Text style={styles.formLabel}>Maksimalan broj gostiju *</Text>
+            <TextInput
+              style={styles.formInput}
+              value={maxGuests}
+              onChangeText={setMaxGuests}
+              placeholder="npr. 4"
+              keyboardType="numeric"
+            />
+
+            <Text style={styles.formLabel}>Sadržaj</Text>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
+                marginTop: 8,
+                marginBottom: 12,
+              }}
+            >
+              {amenityOptions.map((item) => {
+                const selected = amenities.includes(item);
+                return (
+                  <Pressable
+                    key={item}
+                    onPress={() => {
+                      setAmenities((prev) =>
+                        selected
+                          ? prev.filter((a) => a !== item)
+                          : [...prev, item]
+                      );
+                    }}
+                    style={{
+                      paddingHorizontal: 14,
+                      paddingVertical: 8,
+                      borderRadius: 20,
+                      backgroundColor: selected ? "#007AFF" : "#eee",
+                    }}
+                  >
+                    <Text style={{ color: selected ? "#fff" : "#333" }}>
+                      {item}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
             <Pressable style={styles.saveGuestButton} onPress={saveApartment}>
               <Text style={styles.saveGuestText}>Sačuvaj</Text>
             </Pressable>
           </ScrollView>
         ) : showDetails && selectedApartment ? (
-          <ScrollView style={{ flex: 1 }}>
-            <View
-              style={{
-                flexDirection: "row",
-                justifyContent: "flex-end",
-                paddingTop: 50,
-                paddingRight: 16,
-              }}
-            >
-              <Pressable onPress={() => setShowDetails(false)}>
-                <Text style={{ color: "#007bff", fontSize: 16 }}>← Nazad</Text>
-              </Pressable>
-            </View>
+          <ApartmentDetails
+            apartment={
+              apartments.find((a: any) => a.id === selectedApartment.id) ||
+              selectedApartment
+            }
+            onBack={() => {
+              setShowDetails(false);
+              setSelectedApartment(null);
+            }}
+            isTurista={isTurista}
+            onRate={(apartmentId, stars) => {
+              setApartments((prev: any[]) =>
+                prev.map((apt) => {
+                  if (apt.id !== apartmentId) return apt;
 
-            <Text style={styles.detailsTitle}>{selectedApartment.name}</Text>
-            <View style={styles.imagePlaceholder}>
-              <Text style={{ color: "#888" }}>Slike</Text>
-            </View>
-            <View style={styles.detailsSection}>
-              <Text style={styles.detailsLabel}>Lokacija</Text>
-              <Text style={styles.detailsValue}>
-                {selectedApartment.location}
-              </Text>
-              <View style={styles.mapPlaceholder}>
-                <Text>Mapa</Text>
-              </View>
-            </View>
-            <View style={styles.detailsSection}>
-              <Text style={styles.detailsLabel}>Opis</Text>
-              <Text style={styles.detailsValue}>
-                {selectedApartment.description}
-              </Text>
-            </View>
-            <View style={styles.detailsSection}>
-              <Text style={styles.detailsLabel}>Kontakt</Text>
-              <Text>{selectedApartment.ownerName}</Text>
-              <Text>{selectedApartment.ownerPhone}</Text>
-              <Text>{selectedApartment.ownerEmail}</Text>
-            </View>
-          </ScrollView>
+                  const existing = apt.ocene || [];
+                  const currentUserId = "current-user";
+                  const alreadyRated = existing.findIndex(
+                    (o: any) => o.userId === currentUserId
+                  );
+
+                  let newOcene;
+                  if (alreadyRated >= 0) {
+                    newOcene = existing.map((o: any, i: number) =>
+                      i === alreadyRated ? { ...o, ocena: stars } : o
+                    );
+                  } else {
+                    newOcene = [
+                      ...existing,
+                      { userId: currentUserId, ocena: stars },
+                    ];
+                  }
+
+                  return { ...apt, ocene: newOcene };
+                })
+              );
+            }}
+          />
         ) : showCalendar && selectedApartment ? (
           <ScrollView style={{ flex: 1 }}>
             {/* Header red: hamburger prostor + Nazad */}
@@ -685,7 +844,7 @@ export default function Apartments({
                 {renderCalendarDays()}
               </View>
             </View>
-            {role !== "Radnik" && (
+            {role !== "radnik" && (
               <View
                 style={{
                   alignItems: "center",
@@ -719,19 +878,28 @@ export default function Apartments({
                 paddingHorizontal: 16,
               }}
             >
-              {/* Nema spacer View */}
-
               <TextInput
                 style={[
                   styles.searchInput,
                   {
                     flex: 1,
-                    marginLeft: 56, // prostor za hamburger
+                    marginLeft: 0,
                     marginRight: 8,
                   },
                 ]}
                 placeholder="Pretraži nekretnine..."
+                value={search}
+                onChangeText={setSearch}
               />
+
+              {isTurista && (
+                <Pressable
+                  style={styles.filterBtn}
+                  onPress={() => setShowFilters(!showFilters)}
+                >
+                  <Text style={styles.filterBtnText}>🔍</Text>
+                </Pressable>
+              )}
 
               <Pressable
                 style={styles.sortButton}
@@ -745,74 +913,76 @@ export default function Apartments({
               <View style={styles.sortMenu}>
                 <Pressable
                   onPress={() => {
-                    setSortOrder("az");
+                    setSortType("price-asc");
                     setSortMenuOpen(false);
                   }}
                 >
                   <Text
                     style={[
                       styles.sortOption,
-                      sortOrder === "az" && styles.sortOptionActive,
+                      sortType === "price-asc" && styles.sortOptionActive,
                     ]}
                   >
-                    A → Z
+                    Najjeftinije
                   </Text>
                 </Pressable>
+
                 <Pressable
                   onPress={() => {
-                    setSortOrder("za");
+                    setSortType("price-desc");
                     setSortMenuOpen(false);
                   }}
                 >
                   <Text
                     style={[
                       styles.sortOption,
-                      sortOrder === "za" && styles.sortOptionActive,
+                      sortType === "price-desc" && styles.sortOptionActive,
                     ]}
                   >
-                    Z → A
+                    Najskuplje
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    setSortType("rating-desc");
+                    setSortMenuOpen(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.sortOption,
+                      sortType === "rating-desc" && styles.sortOptionActive,
+                    ]}
+                  >
+                    Najbolja ocena
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    setSortType("rating-asc");
+                    setSortMenuOpen(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.sortOption,
+                      sortType === "rating-asc" && styles.sortOptionActive,
+                    ]}
+                  >
+                    Najgora ocena
                   </Text>
                 </Pressable>
               </View>
             )}
 
-            <View style={styles.rentBuyRow}>
-              <Pressable
-                style={[
-                  styles.rentBuyBtn,
-                  rentOrBuy === "rent" && styles.rentBuyActive,
-                ]}
-                onPress={() => setRentOrBuy("rent")}
-              >
-                <Text
-                  style={[
-                    styles.rentBuyText,
-                    rentOrBuy === "rent" && styles.rentBuyTextActive,
-                  ]}
-                >
-                  Izdavanje
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[
-                  styles.rentBuyBtn,
-                  rentOrBuy === "buy" && styles.rentBuyActive,
-                ]}
-                onPress={() => setRentOrBuy("buy")}
-              >
-                <Text
-                  style={[
-                    styles.rentBuyText,
-                    rentOrBuy === "buy" && styles.rentBuyTextActive,
-                  ]}
-                >
-                  Prodaja
-                </Text>
-              </Pressable>
-            </View>
-
             {showFilters && (
-              <View style={styles.filtersBox}>
+              <ScrollView
+                style={styles.filtersBox}
+                contentContainerStyle={{ paddingBottom: 20 }}
+                showsVerticalScrollIndicator={true}
+              >
                 <Text style={styles.filterTitle}>Filteri</Text>
                 <View style={styles.filterRow}>
                   <Pressable
@@ -879,6 +1049,107 @@ export default function Apartments({
                     <Text style={styles.sliderBtnText}>+</Text>
                   </Pressable>
                 </View>
+                {/* Broj gostiju */}
+                <Text style={styles.filterLabel}>Broj gostiju</Text>
+                <TextInput
+                  style={styles.filterInput}
+                  placeholder="Npr. 4"
+                  value={filterGuests}
+                  onChangeText={setFilterGuests}
+                  keyboardType="numeric"
+                />
+
+                {/* Ocena */}
+                <Text style={styles.filterLabel}>Minimalna ocena</Text>
+                <View style={styles.typeRow}>
+                  {["Sve", "3+", "4+", "4.5+"].map((r) => (
+                    <Pressable
+                      key={r}
+                      style={[
+                        styles.typeBtn,
+                        filterRating === r && styles.typeBtnActive,
+                      ]}
+                      onPress={() => setFilterRating(r)}
+                    >
+                      <Text
+                        style={[
+                          styles.typeBtnText,
+                          filterRating === r && styles.typeBtnTextActive,
+                        ]}
+                      >
+                        {r}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+
+                {/* Sadržaji */}
+                <Text style={styles.filterLabel}>Sadržaji</Text>
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                >
+                  {[
+                    "WiFi",
+                    "Parking",
+                    "Klima",
+                    "Bazen",
+                    "Kuhinja",
+                    "TV",
+                    "Pet-friendly",
+                  ].map((item) => {
+                    const selected = filterAmenities.includes(item);
+                    return (
+                      <Pressable
+                        key={item}
+                        style={[
+                          styles.typeBtn,
+                          selected && styles.typeBtnActive,
+                          { marginBottom: 8 },
+                        ]}
+                        onPress={() => {
+                          setFilterAmenities((prev) =>
+                            selected
+                              ? prev.filter((a) => a !== item)
+                              : [...prev, item]
+                          );
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.typeBtnText,
+                            selected && styles.typeBtnTextActive,
+                          ]}
+                        >
+                          {item}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {/* Udaljenost od centra */}
+                <Text style={styles.filterLabel}>Udaljenost od centra</Text>
+                <View style={styles.typeRow}>
+                  {["Sve", "do 1 km", "do 3 km", "do 5 km"].map((d) => (
+                    <Pressable
+                      key={d}
+                      style={[
+                        styles.typeBtn,
+                        filterDistance === d && styles.typeBtnActive,
+                      ]}
+                      onPress={() => setFilterDistance(d)}
+                    >
+                      <Text
+                        style={[
+                          styles.typeBtnText,
+                          filterDistance === d && styles.typeBtnTextActive,
+                        ]}
+                      >
+                        {d}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
                 <View style={styles.filterRow}>
                   <TextInput
                     style={styles.filterInput}
@@ -897,72 +1168,264 @@ export default function Apartments({
                 </View>
                 <Pressable
                   style={styles.applyFilterBtn}
-                  onPress={() => setShowFilters(false)}
+                  onPress={() => {
+                    setShowFilters(false);
+                    // Filtriranje se automatski radi preko getFilteredApartments()
+                  }}
                 >
                   <Text style={styles.applyFilterText}>Primeni</Text>
                 </Pressable>
-              </View>
+              </ScrollView>
             )}
+
+            <View style={styles.rentBuyRow}>
+              <Pressable
+                style={[
+                  styles.rentBuyBtn,
+                  rentOrBuy === "rent" && styles.rentBuyActive,
+                ]}
+                onPress={() => setRentOrBuy("rent")}
+              >
+                <Text
+                  style={[
+                    styles.rentBuyText,
+                    rentOrBuy === "rent" && styles.rentBuyTextActive,
+                  ]}
+                >
+                  Izdavanje
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.rentBuyBtn,
+                  rentOrBuy === "buy" && styles.rentBuyActive,
+                ]}
+                onPress={() => setRentOrBuy("buy")}
+              >
+                <Text
+                  style={[
+                    styles.rentBuyText,
+                    rentOrBuy === "buy" && styles.rentBuyTextActive,
+                  ]}
+                >
+                  Prodaja
+                </Text>
+              </Pressable>
+            </View>
 
             <ScrollView
               style={{ flex: 1, marginTop: 10 }}
               contentContainerStyle={{ paddingBottom: 100 }}
             >
-              {sortedCities.map((city) => {
-                const cityApartments = apartments.filter(
-                  (a) =>
-                    a.city === city &&
-                    (rentOrBuy === "rent" ? !a.forSale : a.forSale)
+              {(() => {
+                const filtered = getFilteredApartments();
+                const filteredCities = [
+                  ...new Set(filtered.map((a: any) => a.city)),
+                ].sort((a: any, b: any) =>
+                  sortOrder === "az" ? a.localeCompare(b) : b.localeCompare(a)
                 );
-                if (cityApartments.length === 0) return null;
+
                 return (
-                  <View key={city} style={{ marginBottom: 24 }}>
-                    <Text style={styles.cityTitle}>{city}</Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                    >
-                      <View style={styles.cardsRow}>
-                        {cityApartments
-                          .sort((a, b) =>
-                            sortOrder === "az"
-                              ? a.name.localeCompare(b.name)
-                              : b.name.localeCompare(a.name)
-                          )
-                          .map((apt) => (
-                            <Pressable
-                              key={apt.id}
-                              style={styles.apartmentCard}
-                              onPress={() => {
-                                setSelectedApartment(apt);
-                                if (Platform.OS !== "web") {
-                                  setRightSidebarOpen(true);
-                                }
-                                if (isTurista) {
-                                  setShowDetails(true);
-                                  setShowCalendar(false);
-                                } else {
-                                  setShowCalendar(true);
-                                  setShowDetails(false);
-                                }
-                              }}
+                  <>
+                    {filteredCities.map((city) => {
+                      const cityApartments = filtered.filter(
+                        (a: any) => a.city === city
+                      );
+                      if (cityApartments.length === 0) return null;
+
+                      return (
+                        <View key={String(city)} style={{ marginBottom: 24 }}>
+                          <Text style={styles.cityTitle}>{String(city)}</Text>
+
+                          {!!search && (
+                            <ScrollView
+                              horizontal
+                              showsHorizontalScrollIndicator={false}
+                              style={{ marginBottom: 12 }}
                             >
-                              <Text style={styles.cardName}>{apt.name}</Text>
-                              {isTurista && apt.pricePerNight ? (
-                                <Text style={styles.cardPrice}>
-                                  {apt.pricePerNight}€ / noć
-                                </Text>
-                              ) : null}
-                            </Pressable>
-                          ))}
+                              <View style={styles.cardsRow}>
+                                <Pressable
+                                  onPress={() => {
+                                    Alert.alert(
+                                      `Zanimljivosti - ${String(city)}`,
+                                      getCityAttractions(String(city))
+                                        .map((a) => `• ${a.name} (${a.type})`)
+                                        .join("\n")
+                                    );
+                                  }}
+                                  style={{
+                                    width: 160,
+                                    height: 80,
+                                    backgroundColor: "#e8f4fd",
+                                    borderRadius: 10,
+                                    borderWidth: 1,
+                                    borderColor: "#b8d4e8",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    padding: 8,
+                                  }}
+                                >
+                                  <Text
+                                    style={{ fontWeight: "600", fontSize: 14 }}
+                                  >
+                                    Zanimljivosti
+                                  </Text>
+                                  <Text
+                                    style={{
+                                      fontSize: 12,
+                                      color: "#555",
+                                      marginTop: 4,
+                                    }}
+                                  >
+                                    {String(city)}
+                                  </Text>
+                                </Pressable>
+                              </View>
+                            </ScrollView>
+                          )}
+
+                          <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                          >
+                            <View style={styles.cardsRow}>
+                              {cityApartments
+                                .sort((a: any, b: any) => {
+                                  const getRating = (apt: any) => {
+                                    const ocene = apt.ocene || [];
+                                    if (!ocene.length) return 0;
+                                    return (
+                                      ocene.reduce(
+                                        (s: number, o: any) => s + o.ocena,
+                                        0
+                                      ) / ocene.length
+                                    );
+                                  };
+
+                                  if (sortType === "price-asc")
+                                    return (
+                                      (a.pricePerNight || 0) -
+                                      (b.pricePerNight || 0)
+                                    );
+                                  if (sortType === "price-desc")
+                                    return (
+                                      (b.pricePerNight || 0) -
+                                      (a.pricePerNight || 0)
+                                    );
+                                  if (sortType === "rating-desc")
+                                    return getRating(b) - getRating(a);
+                                  if (sortType === "rating-asc")
+                                    return getRating(a) - getRating(b);
+                                  return 0;
+                                })
+                                .map((apt: any) => (
+                                  <Pressable
+                                    key={apt.id}
+                                    style={styles.apartmentCard}
+                                    onPress={() => selectApartment(apt)}
+                                  >
+                                    {/* Favorite zvezdica */}
+                                    <Pressable
+                                      style={styles.favoriteBtn}
+                                      onPress={(e) => {
+                                        e.stopPropagation();
+                                        toggleFavorite(apt.id);
+                                      }}
+                                    >
+                                      <Text style={styles.favoriteStar}>
+                                        {favorites.includes(apt.id) ? "★" : "☆"}
+                                      </Text>
+                                    </Pressable>
+
+                                    <Text style={styles.cardName}>
+                                      {apt.name}
+                                    </Text>
+
+                                    {/* Ocena */}
+                                    <View
+                                      style={{
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        marginTop: 2,
+                                      }}
+                                    >
+                                      <Text
+                                        style={{
+                                          color: "#FFD700",
+                                          fontSize: 13,
+                                        }}
+                                      >
+                                        ★
+                                      </Text>
+                                      <Text
+                                        style={{
+                                          fontSize: 12,
+                                          color: "#666",
+                                          marginLeft: 3,
+                                        }}
+                                      >
+                                        {(() => {
+                                          const ocene = apt.ocene || [];
+                                          if (!ocene.length) return "—";
+                                          const avg =
+                                            ocene.reduce(
+                                              (sum: number, o: any) =>
+                                                sum + o.ocena,
+                                              0
+                                            ) / ocene.length;
+                                          return avg.toFixed(1);
+                                        })()}
+                                      </Text>
+                                    </View>
+
+                                    <Text style={styles.cardPrice}>
+                                      {apt.pricePerNight
+                                        ? `${apt.pricePerNight}€`
+                                        : "Cena na upit"}
+                                    </Text>
+                                  </Pressable>
+                                ))}
+                            </View>
+                          </ScrollView>
+                        </View>
+                      );
+                    })}
+
+                    {filteredCities.length === 0 && (
+                      <View
+                        style={{
+                          alignItems: "center",
+                          marginTop: 80,
+                          paddingHorizontal: 20,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 18,
+                            color: "#888",
+                            textAlign: "center",
+                          }}
+                        >
+                          Nema rezultata za odabrane filtere
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 14,
+                            color: "#aaa",
+                            marginTop: 8,
+                            textAlign: "center",
+                          }}
+                        >
+                          Pokušaj da promeniš kriterijume pretrage
+                        </Text>
                       </View>
-                    </ScrollView>
-                  </View>
+                    )}
+                  </>
                 );
-              })}
+              })()}
             </ScrollView>
 
-            {!isTurista && !isRadnik && (
+            {role === "vlasnik" && (
               <View style={styles.buttonRow}>
                 <Pressable
                   style={[styles.halfButton, styles.addBtn]}
@@ -1048,6 +1511,7 @@ export default function Apartments({
                   <Text style={styles.closeForm}>✕</Text>
                 </Pressable>
               </View>
+
               {apartmentToDelete ? (
                 <View>
                   <Text
@@ -1059,7 +1523,10 @@ export default function Apartments({
                   >
                     {apartmentToDelete.name}
                   </Text>
-                  <Text>Lokacija: {apartmentToDelete.location}</Text>
+                  <Text>
+                    Lokacija:{" "}
+                    {apartmentToDelete.city || apartmentToDelete.location}
+                  </Text>
                   <Text>Vlasnik: {apartmentToDelete.ownerName || "-"}</Text>
                   <Text>Email: {apartmentToDelete.ownerEmail || "-"}</Text>
                   <Text>Telefon: {apartmentToDelete.ownerPhone || "-"}</Text>
@@ -1075,10 +1542,19 @@ export default function Apartments({
                   >
                     <Text style={styles.saveGuestText}>Obriši</Text>
                   </Pressable>
+                  <Pressable
+                    style={[
+                      styles.saveGuestButton,
+                      { backgroundColor: "#6c757d", marginTop: 10 },
+                    ]}
+                    onPress={() => setApartmentToDelete(null)}
+                  >
+                    <Text style={styles.saveGuestText}>Nazad</Text>
+                  </Pressable>
                 </View>
               ) : (
                 <ScrollView>
-                  {apartments.map((apt) => (
+                  {apartments.map((apt: any) => (
                     <Pressable
                       key={apt.id}
                       style={styles.deleteItem}
@@ -1094,7 +1570,7 @@ export default function Apartments({
           </View>
         </Modal>
         {/* Modal za izmenu cena */}
-        {role !== "Radnik" && (
+        {role !== "radnik" && (
           <Modal
             visible={showEditPrice && !showDatePicker}
             transparent
@@ -1155,7 +1631,7 @@ export default function Apartments({
             </View>
           </Modal>
         )}
-        {role !== "Radnik" && (
+        {role !== "radnik" && (
           <Modal
             visible={showAddGuest && !showDatePicker}
             transparent
@@ -1231,7 +1707,8 @@ export default function Apartments({
           </Modal>
         )}
       </View>
-      {(role === "Vlasnik" || role === "Radnik") &&
+      {(role?.toLowerCase() === "vlasnik" ||
+        role?.toLowerCase() === "radnik") &&
         Platform.OS === "web" &&
         !showAddApartment &&
         !showDetails && (
@@ -1251,6 +1728,70 @@ export default function Apartments({
                   <Text style={styles.value}>
                     {selectedApartment.description}
                   </Text>
+
+                  {role?.toLowerCase() === "vlasnik" && (
+                    <View style={{ marginTop: 20 }}>
+                      <Text style={styles.label}>Pošalji pristup radniku</Text>
+                      <TextInput
+                        style={[styles.formInput, { marginTop: 8 }]}
+                        placeholder="Email radnika"
+                        value={workerEmail}
+                        onChangeText={setWorkerEmail}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                      />
+                      <Pressable
+                        style={[styles.saveGuestButton, { marginTop: 10 }]}
+                        onPress={sendAccessEmail}
+                        disabled={sendingEmail}
+                      >
+                        <Text style={styles.saveGuestText}>
+                          {sendingEmail ? "Šaljem..." : "Pošalji pristup"}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  )}
+
+                  {/* Ocena */}
+                  <Text style={styles.label}>Ocena</Text>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                      marginTop: 4,
+                    }}
+                  >
+                    {[1, 2, 3, 4, 5].map((star) => {
+                      const ocene = selectedApartment.ocene || [];
+                      const avg =
+                        ocene.length > 0
+                          ? ocene.reduce(
+                              (a: number, b: any) => a + b.ocena,
+                              0
+                            ) / ocene.length
+                          : 0;
+                      return (
+                        <Text key={star} style={{ fontSize: 18 }}>
+                          {star <= Math.round(avg) ? "★" : "☆"}
+                        </Text>
+                      );
+                    })}
+                    <Text style={{ marginLeft: 6, fontSize: 14 }}>
+                      {(() => {
+                        const ocene = selectedApartment.ocene || [];
+                        return ocene.length > 0
+                          ? (
+                              ocene.reduce(
+                                (a: number, b: any) => a + b.ocena,
+                                0
+                              ) / ocene.length
+                            ).toFixed(2)
+                          : "0.00";
+                      })()}{" "}
+                      ({(selectedApartment.ocene || []).length})
+                    </Text>
+                  </View>
                 </>
               ) : (
                 <Text
@@ -1277,6 +1818,51 @@ export default function Apartments({
             )}
           </View>
         )}
+      {/* Mapa dugme */}
+      {!showAddApartment && !showDetails && !showCalendar && !showMap && (
+        <Pressable style={styles.mapFab} onPress={() => setShowMap(true)}>
+          <Text style={{ fontSize: 28 }}>🗺️</Text>
+        </Pressable>
+      )}
+
+      {showMap && (
+        <View style={styles.mapOverlay}>
+          <View style={styles.mapContainer}>
+            {Platform.OS === "web" ? (
+              <iframe
+                title="mapa"
+                width="100%"
+                height="100%"
+                style={{ border: 0 }}
+                src="https://www.openstreetmap.org/export/embed.html?bbox=19.5,43.7,20.2,44.1&layer=mapnik&marker=43.8563,19.8425"
+              />
+            ) : (
+              <View
+                style={{
+                  flex: 1,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <Text>Mapa (na telefonu kasnije)</Text>
+              </View>
+            )}
+            <Pressable
+              style={styles.closeMapBtn}
+              onPress={() => setShowMap(false)}
+            >
+              <Text
+                style={{
+                  color: "#fff",
+                  fontWeight: "600",
+                }}
+              >
+                Zatvori mapu
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -1306,6 +1892,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     width: 48,
     alignItems: "center",
+    marginRight: 6,
   },
   filterBtnText: {
     color: "white",
@@ -1318,6 +1905,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     width: 48,
     alignItems: "center",
+    marginLeft: 6,
   },
   sortText: {
     color: "white",
@@ -1898,5 +2486,83 @@ const styles = StyleSheet.create({
   hamburgerText: {
     color: "white",
     fontSize: 20,
+  },
+  favoriteBtn: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    borderRadius: 16,
+    width: 32,
+    height: 32,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  favoriteStar: {
+    fontSize: 18,
+    color: "#FFD700",
+  },
+  mapFab: {
+    position: "absolute",
+    bottom: 24,
+    right: 24,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "#007AFF",
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 6,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    zIndex: 999,
+  },
+  mapOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#fff",
+    zIndex: 1000,
+  },
+  mapContainer: {
+    flex: 1,
+  },
+  closeMapBtn: {
+    position: "absolute",
+    top: 16,
+    right: 16,
+    backgroundColor: "#dc3545",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  typeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 16,
+  },
+  typeBtn: {
+    backgroundColor: "#e9ecef",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  typeBtnActive: {
+    backgroundColor: "#007bff",
+  },
+  typeBtnText: {
+    color: "#333",
+    fontSize: 14,
+  },
+  typeBtnTextActive: {
+    color: "#fff",
+    fontWeight: "600",
   },
 });

@@ -90,10 +90,10 @@ export default function Tickets({ role, userName }: Props) {
 
     if (!matchesSearch) return false;
 
-    if (role !== "Vlasnik") return true;
+    if (role !== "vlasnik") return true;
 
-    if (filter === "moji") return t.createdBy === (userName || "Vlasnik");
-    return t.createdBy !== (userName || "Vlasnik");
+    if (filter === "moji") return t.createdBy === (userName || "vlasnik");
+    return t.createdBy !== (userName || "vlasnik");
   });
 
   if (selectedTicket) {
@@ -157,8 +157,8 @@ export default function Tickets({ role, userName }: Props) {
               </>
             )}
 
-            {role === "Vlasnik" &&
-              selectedTicket.createdBy === (userName || "Vlasnik") && (
+            {role === "vlasnik" &&
+              selectedTicket.createdBy === (userName || "vlasnik") && (
                 <Pressable
                   onPress={() => {
                     setTickets(
@@ -290,7 +290,7 @@ export default function Tickets({ role, userName }: Props) {
           onChangeText={setSearch}
           style={styles.search}
         />
-        {role === "Vlasnik" && (
+        {role === "vlasnik" && (
           <View style={styles.toggleContainer}>
             <Pressable
               onPress={() => setFilter("moji")}
@@ -326,7 +326,7 @@ export default function Tickets({ role, userName }: Props) {
             </Pressable>
           </View>
         )}
-        {role === "Vlasnik" && (
+        {role === "vlasnik" && (
           <Pressable onPress={() => setShowForm(true)} style={styles.addBtn}>
             <Text style={{ color: "white", fontWeight: "600" }}>
               + Novi tiket
@@ -351,8 +351,8 @@ export default function Tickets({ role, userName }: Props) {
               <Text style={styles.cardStatus}>{item.status}</Text>
             </Pressable>
 
-            {role === "Vlasnik" &&
-              item.createdBy === (userName || "Vlasnik") && (
+            {role === "vlasnik" &&
+              item.createdBy === (userName || "vlasnik") && (
                 <Pressable
                   onPress={() =>
                     setTickets(tickets.filter((t) => t.id !== item.id))
@@ -457,7 +457,7 @@ export default function Tickets({ role, userName }: Props) {
                     description: newDescription,
                     apartment: newApartment,
                     location: newLocation,
-                    createdBy: userName || "Vlasnik",
+                    createdBy: userName || "vlasnik",
                     createdAt: new Date().toISOString().split("T")[0],
                     status: "otvoren",
                     media: newMedia,

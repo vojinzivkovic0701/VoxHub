@@ -1,6 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Image,
@@ -18,8 +18,12 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import Apartments from "./apartments";
+import Chat from "./chat";
+import Favorites from "./favorites";
+import TechSupport from "./tech-support";
+import TechSupportAdmin from "./TechSupportAdmin";
 import Tickets from "./tickets";
-import Workers from "./workers"; // ili tačan put do fajla
+import Workers from "./workers";
 
 export default function Main() {
   type Worker = {
@@ -32,14 +36,22 @@ export default function Main() {
     slika?: string; // dodaj ovo
     ocene?: { userId: string; ocena: number }[];
   };
-  const { role: roleParam } = useLocalSearchParams();
-  const userName = roleParam ? "Petar" : "Korisnik";
-  const role = (roleParam as string) || "Vlasnik";
-  const isTurista = role === "Turista";
+  const {
+    role: roleParam,
+    email,
+    name,
+    userId: userIdParam,
+  } = useLocalSearchParams();
+  const userEmail = Array.isArray(email) ? email[0] : email;
+  const userName = (Array.isArray(name) ? name[0] : name) || "Korisnik";
+  const role = (roleParam as string) || "vlasnik";
+  const isTurista = role?.toLowerCase() === "turista";
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selectedWorker, setSelectedWorker] = useState<any>(null);
+  const userId = Array.isArray(userIdParam) ? userIdParam[0] : userIdParam;
+
   const [activeSection, setActiveSection] = useState<string | null>(
-    role === "Radnik" ? null : "apartments"
+    role === "radnik" ? null : "apartments"
   );
   const [apartmentsExpanded, setApartmentsExpanded] = useState(false);
   const [rentListOpen, setRentListOpen] = useState(false);
@@ -57,6 +69,7 @@ export default function Main() {
   const insets = useSafeAreaInsets();
   const isPhone = Platform.OS !== "web";
   const router = useRouter();
+  const isAdmin = userEmail === "vojin.zivkovic0701@gmail.com";
   const isDesktopOwner =
     Platform.OS === "web" && !isTurista && activeSection === "apartments";
 
@@ -75,7 +88,28 @@ export default function Main() {
     // ako trebaš još nešto
   };
   const [showEditProfile, setShowEditProfile] = useState(false);
+  const [apartments, setApartments] = useState<any[]>([]);
+  useEffect(() => {
+    const loadApartments = async () => {
+      try {
+        let url = "http://localhost:5000/apartments";
 
+        // Ako je vlasnik, šalji njegov ID
+        if (role === "vlasnik" && userId) {
+          url += `?owner_id=${userId}`;
+        }
+
+        const response = await fetch(url);
+        const data = await response.json();
+        setApartments(data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    loadApartments();
+  }, []);
+  const [favorites, setFavorites] = useState<number[]>([]);
   // Polja za uređivanje
   const [ime, setIme] = useState("Petar");
   const [prezime, setPrezime] = useState("");
@@ -182,7 +216,7 @@ export default function Main() {
         <View style={[styles.sidebarInner, { paddingTop: insets.top + 8 }]}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.userName}>Petar</Text>
+              <Text style={styles.userName}>{userName}</Text>
               <Text style={styles.userRole}>{role}</Text>
             </View>
             <Pressable
@@ -347,7 +381,7 @@ export default function Main() {
               <Text style={styles.menuText}>Chatovi</Text>
             </Pressable>
 
-            {(role === "Vlasnik" || role === "Radnik") && (
+            {(role === "vlasnik" || role === "radnik") && (
               <Pressable
                 style={[
                   styles.menuItem,
@@ -360,6 +394,19 @@ export default function Main() {
               >
                 <Text style={styles.menuIcon}>🔨</Text>
                 <Text style={styles.menuText}>#Radnici</Text>
+              </Pressable>
+            )}
+
+            {isTurista && (
+              <Pressable
+                style={[
+                  styles.menuItem,
+                  activeSection === "apartments" && styles.menuItemActive,
+                ]}
+                onPress={() => setActiveSection("apartments")}
+              >
+                <Text style={styles.menuIcon}>🏠</Text>
+                <Text style={styles.menuText}>Apartmani</Text>
               </Pressable>
             )}
 
@@ -394,661 +441,747 @@ export default function Main() {
       )}
 
       {/* MAIN CONTENT */}
-      <View
-        style={[
-          styles.mainContent,
-          isPhone && sidebarOpen && { marginLeft: 0 },
-        ]}
-      >
+      <View style={{ flex: 1 }}>
+        {/* Hamburger */}
         {!sidebarOpen && (
           <Pressable
-            style={[styles.hamburger, { top: insets.top + 10 }]}
             onPress={() => setSidebarOpen(true)}
-          >
-            <Text style={styles.hamburgerIcon}>☰</Text>
-          </Pressable>
-        )}
-        {role === "Radnik" &&
-          (activeSection === null || activeSection === "profile") && (
-            <SafeAreaView
-              style={{ flex: 1, backgroundColor: "#f8f9fa" }}
-              edges={["top"]}
-            >
-              {!hasProfile ? (
-                // Forma za kreiranje profila
-                <ScrollView style={{ flex: 1, padding: 20 }}>
-                  <Text
-                    style={{
-                      fontSize: 26,
-                      fontWeight: "bold",
-                      marginBottom: 24,
-                      color: "#1a1a1a",
-                      marginLeft: sidebarOpen ? 0 : 50,
-                    }}
-                  >
-                    Napravi profil
-                  </Text>
-
-                  <Text style={{ marginBottom: 6, color: "#555" }}>
-                    Ime i prezime
-                  </Text>
-                  <TextInput
-                    style={{
-                      backgroundColor: "#fff",
-                      borderRadius: 10,
-                      paddingHorizontal: 14,
-                      paddingVertical: 12,
-                      fontSize: 16,
-                      marginBottom: 12,
-                    }}
-                    placeholder="Unesi ime i prezime"
-                    value={newProfile.ime}
-                    onChangeText={(text) =>
-                      setNewProfile({ ...newProfile, ime: text })
-                    }
-                  />
-
-                  <Text style={{ marginBottom: 6, color: "#555" }}>
-                    Tip radnika
-                  </Text>
-                  <View
-                    style={{ flexDirection: "row", gap: 10, marginBottom: 12 }}
-                  >
-                    <Pressable
-                      style={{
-                        paddingHorizontal: 16,
-                        paddingVertical: 10,
-                        borderRadius: 20,
-                        backgroundColor:
-                          newProfile.tip === "Majstor" ? "#007AFF" : "#eee",
-                      }}
-                      onPress={() =>
-                        setNewProfile({ ...newProfile, tip: "Majstor" })
-                      }
-                    >
-                      <Text
-                        style={{
-                          color: newProfile.tip === "Majstor" ? "#fff" : "#333",
-                        }}
-                      >
-                        Majstor
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      style={{
-                        paddingHorizontal: 16,
-                        paddingVertical: 10,
-                        borderRadius: 20,
-                        backgroundColor:
-                          newProfile.tip === "Čistač" ? "#007AFF" : "#eee",
-                      }}
-                      onPress={() =>
-                        setNewProfile({ ...newProfile, tip: "Čistač" })
-                      }
-                    >
-                      <Text
-                        style={{
-                          color: newProfile.tip === "Čistač" ? "#fff" : "#333",
-                        }}
-                      >
-                        Čistač
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  <Text style={{ marginBottom: 6, color: "#555" }}>Opis</Text>
-                  <TextInput
-                    style={{
-                      backgroundColor: "#fff",
-                      borderRadius: 10,
-                      paddingHorizontal: 14,
-                      paddingVertical: 12,
-                      fontSize: 16,
-                      height: 80,
-                      textAlignVertical: "top",
-                      marginBottom: 12,
-                    }}
-                    placeholder="Opiši šta radiš"
-                    multiline
-                    value={newProfile.opis}
-                    onChangeText={(text) =>
-                      setNewProfile({ ...newProfile, opis: text })
-                    }
-                  />
-
-                  <Text style={{ marginBottom: 6, color: "#555" }}>
-                    Telefon
-                  </Text>
-                  <TextInput
-                    style={{
-                      backgroundColor: "#fff",
-                      borderRadius: 10,
-                      paddingHorizontal: 14,
-                      paddingVertical: 12,
-                      fontSize: 16,
-                      marginBottom: 12,
-                    }}
-                    placeholder="+381 ..."
-                    value={newProfile.telefon}
-                    onChangeText={(text) =>
-                      setNewProfile({ ...newProfile, telefon: text })
-                    }
-                  />
-
-                  <Text style={{ marginBottom: 6, color: "#555" }}>
-                    Predeo rada
-                  </Text>
-                  <TextInput
-                    style={{
-                      backgroundColor: "#fff",
-                      borderRadius: 10,
-                      paddingHorizontal: 14,
-                      paddingVertical: 12,
-                      fontSize: 16,
-                      marginBottom: 12,
-                    }}
-                    placeholder="npr. Zlatibor"
-                    value={newProfile.predeo}
-                    onChangeText={(text) =>
-                      setNewProfile({ ...newProfile, predeo: text })
-                    }
-                  />
-
-                  <Pressable
-                    style={{
-                      backgroundColor: "#007AFF",
-                      paddingVertical: 15,
-                      borderRadius: 12,
-                      alignItems: "center",
-                      marginTop: 16,
-                    }}
-                    onPress={() => {
-                      if (!hasProfile) {
-                        const newId = Date.now().toString();
-                        const newWorker = {
-                          id: newId,
-                          ime: newProfile.ime,
-                          tip: newProfile.tip,
-                          predeo: newProfile.predeo,
-                          opis: newProfile.opis,
-                          telefon: newProfile.telefon,
-                        };
-                        setWorkers([newWorker, ...workers]);
-                        setMyWorkerId(newId);
-                        setHasProfile(true);
-                      }
-                      Alert.alert("Sačuvano", "Profil je sačuvan");
-                    }}
-                  >
-                    <Text
-                      style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}
-                    >
-                      Sačuvaj profil
-                    </Text>
-                  </Pressable>
-                </ScrollView>
-              ) : (
-                // Postojeći prikaz profila
-                <ScrollView
-                  style={{ flex: 1, padding: 20, backgroundColor: "#f8f9fa" }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 26,
-                      fontWeight: "bold",
-                      marginBottom: 24,
-                      color: "#1a1a1a",
-                      marginLeft: sidebarOpen ? 0 : 50,
-                    }}
-                  >
-                    Moj profil
-                  </Text>
-
-                  {/* Slika */}
-                  <View style={{ alignItems: "center", marginBottom: 24 }}>
-                    <View
-                      style={{
-                        width: 110,
-                        height: 110,
-                        borderRadius: 55,
-                        backgroundColor: "#e9ecef",
-                        justifyContent: "center",
-                        alignItems: "center",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {profilnaSlika ? (
-                        <Image
-                          source={{ uri: profilnaSlika }}
-                          style={{ width: "100%", height: "100%" }}
-                        />
-                      ) : (
-                        <Text style={{ fontSize: 40 }}>👤</Text>
-                      )}
-                    </View>
-                  </View>
-
-                  {/* Kartica sa podacima */}
-                  <View
-                    style={{
-                      backgroundColor: "#fff",
-                      borderRadius: 16,
-                      padding: 20,
-                      gap: 18,
-                    }}
-                  >
-                    <View>
-                      <Text style={{ fontSize: 14, color: "#666" }}>
-                        Ime i prezime
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 17,
-                          fontWeight: "600",
-                          marginTop: 4,
-                        }}
-                      >
-                        {newProfile.ime || ime} {prezime}
-                      </Text>
-                    </View>
-
-                    <View>
-                      <Text style={{ fontSize: 14, color: "#666" }}>
-                        Tip radnika
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 17,
-                          fontWeight: "600",
-                          marginTop: 4,
-                          color: "#007AFF",
-                        }}
-                      >
-                        {newProfile.tip || tipRadnika}
-                      </Text>
-                    </View>
-
-                    <View>
-                      <Text style={{ fontSize: 14, color: "#666" }}>Opis</Text>
-                      <Text
-                        style={{ fontSize: 16, marginTop: 4, lineHeight: 22 }}
-                      >
-                        {newProfile.opis || opis}
-                      </Text>
-                    </View>
-
-                    <View>
-                      <Text style={{ fontSize: 14, color: "#666" }}>
-                        Telefon
-                      </Text>
-                      <Text style={{ fontSize: 16, marginTop: 4 }}>
-                        {newProfile.telefon || telefon}
-                      </Text>
-                    </View>
-
-                    <View>
-                      <Text style={{ fontSize: 14, color: "#666" }}>
-                        Predeo rada
-                      </Text>
-                      <Text style={{ fontSize: 16, marginTop: 4 }}>
-                        {newProfile.predeo || predeoRada}
-                      </Text>
-                    </View>
-                  </View>
-                  {/* Ocene na mom profilu */}
-                  <View style={{ marginTop: 16 }}>
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 4,
-                      }}
-                    >
-                      {[1, 2, 3, 4, 5].map((star) => {
-                        const ocene = (newProfile as any).ocene || [];
-                        const avg =
-                          ocene.length > 0
-                            ? ocene.reduce(
-                                (a: number, b: any) => a + b.ocena,
-                                0
-                              ) / ocene.length
-                            : 0;
-                        return (
-                          <Text key={star} style={{ fontSize: 20 }}>
-                            {star <= Math.round(avg) ? "★" : "☆"}
-                          </Text>
-                        );
-                      })}
-                      <Text style={{ marginLeft: 8, fontSize: 15 }}>
-                        {(() => {
-                          const ocene = (newProfile as any).ocene || [];
-                          return ocene.length > 0
-                            ? (
-                                ocene.reduce(
-                                  (a: number, b: any) => a + b.ocena,
-                                  0
-                                ) / ocene.length
-                              ).toFixed(2)
-                            : "0.00";
-                        })()}{" "}
-                        ({((newProfile as any).ocene || []).length})
-                      </Text>
-                    </View>
-                  </View>
-                  <Pressable
-                    style={{
-                      backgroundColor: "#007AFF",
-                      paddingVertical: 15,
-                      borderRadius: 12,
-                      alignItems: "center",
-                      marginTop: 28,
-                    }}
-                    onPress={() => setShowEditProfile(true)}
-                  >
-                    <Text
-                      style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}
-                    >
-                      Uredi profil
-                    </Text>
-                  </Pressable>
-                </ScrollView>
-              )}
-            </SafeAreaView>
-          )}
-        {(role === "Radnik" || role === "Vlasnik") &&
-          activeSection === "radnici" && (
-            <Workers
-              workers={workers}
-              onBack={
-                role === "Radnik"
-                  ? () => setActiveSection("profile")
-                  : undefined
-              }
-              onSelectWorker={(worker) => {
-                setSelectedWorker(worker);
-                setActiveSection("worker-profile");
-              }}
-            />
-          )}
-
-        {activeSection === "apartments" && (
-          <Apartments
-            role={role}
-            selectedApartment={selectedApartment}
-            setSelectedApartment={setSelectedApartment}
-          />
-        )}
-
-        {activeSection === "worker-profile" && selectedWorker && (
-          <SafeAreaView
-            style={{ flex: 1, backgroundColor: "#f8f9fa" }}
-            edges={["top"]}
-          >
-            <ScrollView
-              style={{ flex: 1, padding: 20, backgroundColor: "#f8f9fa" }}
-            >
-              <Pressable
-                onPress={() => setActiveSection("radnici")}
-                style={{
-                  marginBottom: 16,
-                  marginLeft: sidebarOpen ? 0 : 50, // ili fiksno 50
-                  flexDirection: "row",
-                  alignItems: "center",
-                }}
-              >
-                <Text style={{ color: "#007AFF", marginBottom: 16 }}>
-                  ← Nazad
-                </Text>
-              </Pressable>
-
-              <View style={{ alignItems: "center", marginBottom: 24 }}>
-                <View
-                  style={{
-                    width: 110,
-                    height: 110,
-                    borderRadius: 55,
-                    backgroundColor: "#e9ecef",
-                    justifyContent: "center",
-                    alignItems: "center",
-                  }}
-                >
-                  <Text style={{ fontSize: 40 }}>👤</Text>
-                </View>
-              </View>
-
-              <View
-                style={{
-                  backgroundColor: "#fff",
-                  borderRadius: 16,
-                  padding: 20,
-                  gap: 18,
-                }}
-              >
-                <View>
-                  <Text style={{ fontSize: 14, color: "#666" }}>
-                    Ime i prezime
-                  </Text>
-                  <Text
-                    style={{ fontSize: 17, fontWeight: "600", marginTop: 4 }}
-                  >
-                    {selectedWorker.ime}
-                  </Text>
-                </View>
-
-                <View>
-                  <Text style={{ fontSize: 14, color: "#666" }}>
-                    Tip radnika
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 17,
-                      fontWeight: "600",
-                      marginTop: 4,
-                      color: "#007AFF",
-                    }}
-                  >
-                    {selectedWorker.tip}
-                  </Text>
-                </View>
-
-                <View>
-                  <Text style={{ fontSize: 14, color: "#666" }}>Opis</Text>
-                  <Text style={{ fontSize: 16, marginTop: 4, lineHeight: 22 }}>
-                    {selectedWorker.opis}
-                  </Text>
-                </View>
-
-                <View>
-                  <Text style={{ fontSize: 14, color: "#666" }}>Telefon</Text>
-                  <Text style={{ fontSize: 16, marginTop: 4 }}>
-                    {selectedWorker.telefon || "Nije unet"}
-                  </Text>
-                </View>
-
-                <View>
-                  <Text style={{ fontSize: 14, color: "#666" }}>
-                    Predeo rada
-                  </Text>
-                  <Text style={{ fontSize: 16, marginTop: 4 }}>
-                    {selectedWorker.predeo}
-                  </Text>
-                </View>
-                {/* Ocene */}
-                <View style={{ marginTop: 20 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 12,
-                    }}
-                  >
-                    <Pressable
-                      onPress={() => {
-                        setRatingWorker(selectedWorker);
-                        setSelectedStars(0);
-                        setShowRateModal(true);
-                      }}
-                      style={{
-                        backgroundColor: "#007AFF",
-                        paddingHorizontal: 16,
-                        paddingVertical: 10,
-                        borderRadius: 10,
-                      }}
-                    >
-                      <Text style={{ color: "#fff", fontWeight: "600" }}>
-                        Oceni
-                      </Text>
-                    </Pressable>
-
-                    {/* Prosek zvezdice */}
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 4,
-                      }}
-                    >
-                      {[1, 2, 3, 4, 5].map((star) => {
-                        const ocene = selectedWorker?.ocene || [];
-                        const avg =
-                          ocene.length > 0
-                            ? ocene.reduce(
-                                (a: number, b: any) => a + b.ocena,
-                                0
-                              ) / ocene.length
-                            : 0;
-                        return (
-                          <Text key={star} style={{ fontSize: 20 }}>
-                            {star <= Math.round(avg) ? "★" : "☆"}
-                          </Text>
-                        );
-                      })}
-                      <Text style={{ marginLeft: 8, fontSize: 15 }}>
-                        {(() => {
-                          const ocene = selectedWorker?.ocene || [];
-                          return ocene.length > 0
-                            ? (
-                                ocene.reduce(
-                                  (a: number, b: any) => a + b.ocena,
-                                  0
-                                ) / ocene.length
-                              ).toFixed(2)
-                            : "0.00";
-                        })()}{" "}
-                        ({(selectedWorker?.ocene || []).length})
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-            </ScrollView>
-          </SafeAreaView>
-        )}
-
-        {activeSection === "tickets" && !isTurista && (
-          <Tickets role={role} userName={userName} />
-        )}
-
-        {activeSection === "tech" && (
-          <View style={styles.placeholder}>
-            <Text style={styles.placeholderText}>Tech Support</Text>
-          </View>
-        )}
-
-        {activeSection === "chat" && (
-          <View style={styles.placeholder}>
-            <Text style={styles.placeholderText}>Chatovi</Text>
-          </View>
-        )}
-
-        {activeSection === "favorites" && isTurista && (
-          <View style={styles.placeholder}>
-            <Text style={styles.placeholderText}>Favorites</Text>
-          </View>
-        )}
-
-        {activeSection === "details" && selectedApartment && (
-          <View style={styles.detailsView}>
-            <Text style={styles.detailsTitle}>{selectedApartment.name}</Text>
-            <Text style={styles.detailsCity}>{selectedApartment.city}</Text>
-            <View style={styles.mapPlaceholder}>
-              <Text style={{ color: "#888" }}>Mapa</Text>
-            </View>
-            <Text style={styles.detailsDesc}>{selectedApartment.desc}</Text>
-            <Text style={styles.detailsPrice}>Cena: 50€ / noć</Text>
-            <Text style={styles.detailsContact}>Kontakt: +381 60 123 4567</Text>
-            <Text style={styles.detailsContact}>Email: vlasnik@email.com</Text>
-          </View>
-        )}
-        {showRateModal && ratingWorker && (
-          <View
             style={{
               position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: "rgba(0,0,0,0.5)",
+              top: insets.top + 12,
+              left: 16,
+              zIndex: 10,
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              backgroundColor: "#1a1a1a",
               justifyContent: "center",
               alignItems: "center",
             }}
           >
+            <Text style={{ color: "#fff", fontSize: 20 }}>☰</Text>
+          </Pressable>
+        )}
+        <View
+          style={[
+            styles.mainContent,
+            isPhone && sidebarOpen && { marginLeft: 0 },
+            !sidebarOpen && { paddingLeft: 45 },
+          ]}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              paddingHorizontal: 16,
+              paddingTop: insets.top + 8,
+              paddingBottom: 4,
+            }}
+          >
+            {activeSection !== null && activeSection !== "apartments" && (
+              <Text style={{ fontSize: 24, fontWeight: "700" }}>
+                {activeSection === "favorites" && "Favorites"}
+              </Text>
+            )}
+          </View>
+          {role === "radnik" &&
+            (activeSection === null || activeSection === "profile") && (
+              <SafeAreaView
+                style={{ flex: 1, backgroundColor: "#f8f9fa" }}
+                edges={["top"]}
+              >
+                {!hasProfile ? (
+                  // Forma za kreiranje profila
+                  <ScrollView style={{ flex: 1, padding: 20 }}>
+                    <Text
+                      style={{
+                        fontSize: 26,
+                        fontWeight: "bold",
+                        marginBottom: 24,
+                        color: "#1a1a1a",
+                        marginLeft: sidebarOpen ? 0 : 50,
+                      }}
+                    >
+                      Napravi profil
+                    </Text>
+
+                    <Text style={{ marginBottom: 6, color: "#555" }}>
+                      Ime i prezime
+                    </Text>
+                    <TextInput
+                      style={{
+                        backgroundColor: "#fff",
+                        borderRadius: 10,
+                        paddingHorizontal: 14,
+                        paddingVertical: 12,
+                        fontSize: 16,
+                        marginBottom: 12,
+                      }}
+                      placeholder="Unesi ime i prezime"
+                      value={newProfile.ime}
+                      onChangeText={(text) =>
+                        setNewProfile({ ...newProfile, ime: text })
+                      }
+                    />
+
+                    <Text style={{ marginBottom: 6, color: "#555" }}>
+                      Tip radnika
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        gap: 10,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <Pressable
+                        style={{
+                          paddingHorizontal: 16,
+                          paddingVertical: 10,
+                          borderRadius: 20,
+                          backgroundColor:
+                            newProfile.tip === "Majstor" ? "#007AFF" : "#eee",
+                        }}
+                        onPress={() =>
+                          setNewProfile({ ...newProfile, tip: "Majstor" })
+                        }
+                      >
+                        <Text
+                          style={{
+                            color:
+                              newProfile.tip === "Majstor" ? "#fff" : "#333",
+                          }}
+                        >
+                          Majstor
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        style={{
+                          paddingHorizontal: 16,
+                          paddingVertical: 10,
+                          borderRadius: 20,
+                          backgroundColor:
+                            newProfile.tip === "Čistač" ? "#007AFF" : "#eee",
+                        }}
+                        onPress={() =>
+                          setNewProfile({ ...newProfile, tip: "Čistač" })
+                        }
+                      >
+                        <Text
+                          style={{
+                            color:
+                              newProfile.tip === "Čistač" ? "#fff" : "#333",
+                          }}
+                        >
+                          Čistač
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    <Text style={{ marginBottom: 6, color: "#555" }}>Opis</Text>
+                    <TextInput
+                      style={{
+                        backgroundColor: "#fff",
+                        borderRadius: 10,
+                        paddingHorizontal: 14,
+                        paddingVertical: 12,
+                        fontSize: 16,
+                        height: 80,
+                        textAlignVertical: "top",
+                        marginBottom: 12,
+                      }}
+                      placeholder="Opiši šta radiš"
+                      multiline
+                      value={newProfile.opis}
+                      onChangeText={(text) =>
+                        setNewProfile({ ...newProfile, opis: text })
+                      }
+                    />
+
+                    <Text style={{ marginBottom: 6, color: "#555" }}>
+                      Telefon
+                    </Text>
+                    <TextInput
+                      style={{
+                        backgroundColor: "#fff",
+                        borderRadius: 10,
+                        paddingHorizontal: 14,
+                        paddingVertical: 12,
+                        fontSize: 16,
+                        marginBottom: 12,
+                      }}
+                      placeholder="+381 ..."
+                      value={newProfile.telefon}
+                      onChangeText={(text) =>
+                        setNewProfile({ ...newProfile, telefon: text })
+                      }
+                    />
+
+                    <Text style={{ marginBottom: 6, color: "#555" }}>
+                      Predeo rada
+                    </Text>
+                    <TextInput
+                      style={{
+                        backgroundColor: "#fff",
+                        borderRadius: 10,
+                        paddingHorizontal: 14,
+                        paddingVertical: 12,
+                        fontSize: 16,
+                        marginBottom: 12,
+                      }}
+                      placeholder="npr. Zlatibor"
+                      value={newProfile.predeo}
+                      onChangeText={(text) =>
+                        setNewProfile({ ...newProfile, predeo: text })
+                      }
+                    />
+
+                    <Pressable
+                      style={{
+                        backgroundColor: "#007AFF",
+                        paddingVertical: 15,
+                        borderRadius: 12,
+                        alignItems: "center",
+                        marginTop: sidebarOpen ? 0 : 4,
+                      }}
+                      onPress={() => {
+                        if (!hasProfile) {
+                          const newId = Date.now().toString();
+                          const newWorker = {
+                            id: newId,
+                            ime: newProfile.ime,
+                            tip: newProfile.tip,
+                            predeo: newProfile.predeo,
+                            opis: newProfile.opis,
+                            telefon: newProfile.telefon,
+                          };
+                          setWorkers([newWorker, ...workers]);
+                          setMyWorkerId(newId);
+                          setHasProfile(true);
+                        }
+                        Alert.alert("Sačuvano", "Profil je sačuvan");
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: "#fff",
+                          fontSize: 16,
+                          fontWeight: "600",
+                        }}
+                      >
+                        Sačuvaj profil
+                      </Text>
+                    </Pressable>
+                  </ScrollView>
+                ) : (
+                  // Postojeći prikaz profila
+                  <ScrollView
+                    style={{ flex: 1, padding: 20, backgroundColor: "#f8f9fa" }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 26,
+                        fontWeight: "bold",
+                        marginBottom: 24,
+                        color: "#1a1a1a",
+                        marginLeft: sidebarOpen ? 0 : 50,
+                      }}
+                    >
+                      Moj profil
+                    </Text>
+
+                    {/* Slika */}
+                    <View style={{ alignItems: "center", marginBottom: 24 }}>
+                      <View
+                        style={{
+                          width: 110,
+                          height: 110,
+                          borderRadius: 55,
+                          backgroundColor: "#e9ecef",
+                          justifyContent: "center",
+                          alignItems: "center",
+                          overflow: "hidden",
+                        }}
+                      >
+                        {profilnaSlika ? (
+                          <Image
+                            source={{ uri: profilnaSlika }}
+                            style={{ width: "100%", height: "100%" }}
+                          />
+                        ) : (
+                          <Text style={{ fontSize: 40 }}>👤</Text>
+                        )}
+                      </View>
+                    </View>
+
+                    {/* Kartica sa podacima */}
+                    <View
+                      style={{
+                        backgroundColor: "#fff",
+                        borderRadius: 16,
+                        padding: 20,
+                        gap: 18,
+                      }}
+                    >
+                      <View>
+                        <Text style={{ fontSize: 14, color: "#666" }}>
+                          Ime i prezime
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 17,
+                            fontWeight: "600",
+                            marginTop: 4,
+                          }}
+                        >
+                          {newProfile.ime || ime} {prezime}
+                        </Text>
+                      </View>
+
+                      <View>
+                        <Text style={{ fontSize: 14, color: "#666" }}>
+                          Tip radnika
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 17,
+                            fontWeight: "600",
+                            marginTop: 4,
+                            color: "#007AFF",
+                          }}
+                        >
+                          {newProfile.tip || tipRadnika}
+                        </Text>
+                      </View>
+
+                      <View>
+                        <Text style={{ fontSize: 14, color: "#666" }}>
+                          Opis
+                        </Text>
+                        <Text
+                          style={{ fontSize: 16, marginTop: 4, lineHeight: 22 }}
+                        >
+                          {newProfile.opis || opis}
+                        </Text>
+                      </View>
+
+                      <View>
+                        <Text style={{ fontSize: 14, color: "#666" }}>
+                          Telefon
+                        </Text>
+                        <Text style={{ fontSize: 16, marginTop: 4 }}>
+                          {newProfile.telefon || telefon}
+                        </Text>
+                      </View>
+
+                      <View>
+                        <Text style={{ fontSize: 14, color: "#666" }}>
+                          Predeo rada
+                        </Text>
+                        <Text style={{ fontSize: 16, marginTop: 4 }}>
+                          {newProfile.predeo || predeoRada}
+                        </Text>
+                      </View>
+                    </View>
+                    {/* Ocene na mom profilu */}
+                    <View style={{ marginTop: 16 }}>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const ocene = (newProfile as any).ocene || [];
+                          const avg =
+                            ocene.length > 0
+                              ? ocene.reduce(
+                                  (a: number, b: any) => a + b.ocena,
+                                  0
+                                ) / ocene.length
+                              : 0;
+                          return (
+                            <Text key={star} style={{ fontSize: 20 }}>
+                              {star <= Math.round(avg) ? "★" : "☆"}
+                            </Text>
+                          );
+                        })}
+                        <Text style={{ marginLeft: 8, fontSize: 15 }}>
+                          {(() => {
+                            const ocene = (newProfile as any).ocene || [];
+                            return ocene.length > 0
+                              ? (
+                                  ocene.reduce(
+                                    (a: number, b: any) => a + b.ocena,
+                                    0
+                                  ) / ocene.length
+                                ).toFixed(2)
+                              : "0.00";
+                          })()}{" "}
+                          ({((newProfile as any).ocene || []).length})
+                        </Text>
+                      </View>
+                    </View>
+                    <Pressable
+                      style={{
+                        backgroundColor: "#007AFF",
+                        paddingVertical: 15,
+                        borderRadius: 12,
+                        alignItems: "center",
+                        marginTop: 28,
+                      }}
+                      onPress={() => setShowEditProfile(true)}
+                    >
+                      <Text
+                        style={{
+                          color: "#fff",
+                          fontSize: 16,
+                          fontWeight: "600",
+                        }}
+                      >
+                        Uredi profil
+                      </Text>
+                    </Pressable>
+                  </ScrollView>
+                )}
+              </SafeAreaView>
+            )}
+          {(role === "radnik" || role === "vlasnik") &&
+            activeSection === "radnici" && (
+              <Workers
+                workers={workers}
+                onBack={
+                  role === "radnik"
+                    ? () => setActiveSection("profile")
+                    : undefined
+                }
+                onSelectWorker={(worker) => {
+                  setSelectedWorker(worker);
+                  setActiveSection("worker-profile");
+                }}
+              />
+            )}
+
+          {activeSection === "apartments" && (
+            <Apartments
+              role={role}
+              isTurista={isTurista}
+              favorites={favorites}
+              setFavorites={setFavorites}
+              apartments={apartments}
+              setApartments={setApartments}
+              selectedApartment={selectedApartment}
+              setSelectedApartment={setSelectedApartment}
+              sidebarOpen={sidebarOpen}
+              setSidebarOpen={setSidebarOpen}
+              userId={userId}
+            />
+          )}
+
+          {activeSection === "worker-profile" && selectedWorker && (
+            <SafeAreaView
+              style={{ flex: 1, backgroundColor: "#f8f9fa" }}
+              edges={["top"]}
+            >
+              <ScrollView
+                style={{ flex: 1, padding: 20, backgroundColor: "#f8f9fa" }}
+              >
+                <Pressable
+                  onPress={() => setActiveSection("radnici")}
+                  style={{
+                    marginBottom: 16,
+                    marginLeft: sidebarOpen ? 0 : 50, // ili fiksno 50
+                    flexDirection: "row",
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={{ color: "#007AFF", marginBottom: 16 }}>
+                    ← Nazad
+                  </Text>
+                </Pressable>
+
+                <View style={{ alignItems: "center", marginBottom: 24 }}>
+                  <View
+                    style={{
+                      width: 110,
+                      height: 110,
+                      borderRadius: 55,
+                      backgroundColor: "#e9ecef",
+                      justifyContent: "center",
+                      alignItems: "center",
+                    }}
+                  >
+                    <Text style={{ fontSize: 40 }}>👤</Text>
+                  </View>
+                </View>
+
+                <View
+                  style={{
+                    backgroundColor: "#fff",
+                    borderRadius: 16,
+                    padding: 20,
+                    gap: 18,
+                  }}
+                >
+                  <View>
+                    <Text style={{ fontSize: 14, color: "#666" }}>
+                      Ime i prezime
+                    </Text>
+                    <Text
+                      style={{ fontSize: 17, fontWeight: "600", marginTop: 4 }}
+                    >
+                      {selectedWorker.ime}
+                    </Text>
+                  </View>
+
+                  <View>
+                    <Text style={{ fontSize: 14, color: "#666" }}>
+                      Tip radnika
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 17,
+                        fontWeight: "600",
+                        marginTop: 4,
+                        color: "#007AFF",
+                      }}
+                    >
+                      {selectedWorker.tip}
+                    </Text>
+                  </View>
+
+                  <View>
+                    <Text style={{ fontSize: 14, color: "#666" }}>Opis</Text>
+                    <Text
+                      style={{ fontSize: 16, marginTop: 4, lineHeight: 22 }}
+                    >
+                      {selectedWorker.opis}
+                    </Text>
+                  </View>
+
+                  <View>
+                    <Text style={{ fontSize: 14, color: "#666" }}>Telefon</Text>
+                    <Text style={{ fontSize: 16, marginTop: 4 }}>
+                      {selectedWorker.telefon || "Nije unet"}
+                    </Text>
+                  </View>
+
+                  <View>
+                    <Text style={{ fontSize: 14, color: "#666" }}>
+                      Predeo rada
+                    </Text>
+                    <Text style={{ fontSize: 16, marginTop: 4 }}>
+                      {selectedWorker.predeo}
+                    </Text>
+                  </View>
+                  {/* Ocene */}
+                  <View style={{ marginTop: 20 }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                      }}
+                    >
+                      <Pressable
+                        onPress={() => {
+                          setRatingWorker(selectedWorker);
+                          setSelectedStars(0);
+                          setShowRateModal(true);
+                        }}
+                        style={{
+                          backgroundColor: "#007AFF",
+                          paddingHorizontal: 16,
+                          paddingVertical: 10,
+                          borderRadius: 10,
+                        }}
+                      >
+                        <Text style={{ color: "#fff", fontWeight: "600" }}>
+                          Oceni
+                        </Text>
+                      </Pressable>
+
+                      {/* Prosek zvezdice */}
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const ocene = selectedWorker?.ocene || [];
+                          const avg =
+                            ocene.length > 0
+                              ? ocene.reduce(
+                                  (a: number, b: any) => a + b.ocena,
+                                  0
+                                ) / ocene.length
+                              : 0;
+                          return (
+                            <Text key={star} style={{ fontSize: 20 }}>
+                              {star <= Math.round(avg) ? "★" : "☆"}
+                            </Text>
+                          );
+                        })}
+                        <Text style={{ marginLeft: 8, fontSize: 15 }}>
+                          {(() => {
+                            const ocene = selectedWorker?.ocene || [];
+                            return ocene.length > 0
+                              ? (
+                                  ocene.reduce(
+                                    (a: number, b: any) => a + b.ocena,
+                                    0
+                                  ) / ocene.length
+                                ).toFixed(2)
+                              : "0.00";
+                          })()}{" "}
+                          ({(selectedWorker?.ocene || []).length})
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              </ScrollView>
+            </SafeAreaView>
+          )}
+
+          {activeSection === "tickets" && !isTurista && (
+            <Tickets role={role} userName={userName} />
+          )}
+
+          {activeSection === "tech" &&
+            (isAdmin ? <TechSupportAdmin /> : <TechSupport />)}
+
+          {activeSection === "chat" && <Chat />}
+
+          {activeSection === "favorites" && isTurista && (
+            <Favorites
+              apartments={apartments}
+              favorites={favorites}
+              onSelect={(apt) => {
+                setSelectedApartment(apt);
+                setActiveSection("details");
+              }}
+            />
+          )}
+
+          {activeSection === "details" && selectedApartment && (
+            <View style={styles.detailsView}>
+              <Text style={styles.detailsTitle}>{selectedApartment.name}</Text>
+              <Text style={styles.detailsCity}>{selectedApartment.city}</Text>
+              <View style={styles.mapPlaceholder}>
+                <Text style={{ color: "#888" }}>Mapa</Text>
+              </View>
+              <Text style={styles.detailsDesc}>{selectedApartment.desc}</Text>
+              <Text style={styles.detailsPrice}>Cena: 50€ / noć</Text>
+              <Text style={styles.detailsContact}>
+                Kontakt: +381 60 123 4567
+              </Text>
+              <Text style={styles.detailsContact}>
+                Email: vlasnik@email.com
+              </Text>
+            </View>
+          )}
+          {showRateModal && ratingWorker && (
             <View
               style={{
-                backgroundColor: "#fff",
-                borderRadius: 16,
-                padding: 24,
-                width: "80%",
-                maxWidth: 320,
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: "rgba(0,0,0,0.5)",
+                justifyContent: "center",
                 alignItems: "center",
               }}
             >
-              <Text
-                style={{ fontSize: 18, fontWeight: "600", marginBottom: 16 }}
+              <View
+                style={{
+                  backgroundColor: "#fff",
+                  borderRadius: 16,
+                  padding: 24,
+                  width: "80%",
+                  maxWidth: 320,
+                  alignItems: "center",
+                }}
               >
-                Oceni {ratingWorker.ime}
-              </Text>
-
-              {/* Zvezdice */}
-              <View style={{ flexDirection: "row", gap: 8, marginBottom: 20 }}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Pressable key={star} onPress={() => setSelectedStars(star)}>
-                    <Text style={{ fontSize: 36 }}>
-                      {star <= selectedStars ? "★" : "☆"}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              {/* Dugmad */}
-              <View style={{ flexDirection: "row", gap: 12 }}>
-                <Pressable
-                  onPress={() => setShowRateModal(false)}
-                  style={{
-                    paddingHorizontal: 20,
-                    paddingVertical: 12,
-                    borderRadius: 10,
-                    backgroundColor: "#eee",
-                  }}
+                <Text
+                  style={{ fontSize: 18, fontWeight: "600", marginBottom: 16 }}
                 >
-                  <Text>Otkaži</Text>
-                </Pressable>
+                  Oceni {ratingWorker.ime}
+                </Text>
 
-                <Pressable
-                  onPress={() => {
-                    if (selectedStars === 0) return;
+                {/* Zvezdice */}
+                <View
+                  style={{ flexDirection: "row", gap: 8, marginBottom: 20 }}
+                >
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Pressable
+                      key={star}
+                      onPress={() => setSelectedStars(star)}
+                    >
+                      <Text style={{ fontSize: 36 }}>
+                        {star <= selectedStars ? "★" : "☆"}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
 
-                    const currentUserId = "current-user"; // privremeno
+                {/* Dugmad */}
+                <View style={{ flexDirection: "row", gap: 12 }}>
+                  <Pressable
+                    onPress={() => setShowRateModal(false)}
+                    style={{
+                      paddingHorizontal: 20,
+                      paddingVertical: 12,
+                      borderRadius: 10,
+                      backgroundColor: "#eee",
+                    }}
+                  >
+                    <Text>Otkaži</Text>
+                  </Pressable>
 
-                    setWorkers((prev) =>
-                      prev.map((w) => {
-                        if (w.id !== ratingWorker.id) return w;
+                  <Pressable
+                    onPress={() => {
+                      if (selectedStars === 0) return;
 
-                        const existing = w.ocene || [];
+                      const currentUserId = "current-user"; // privremeno
+
+                      setWorkers((prev) =>
+                        prev.map((w) => {
+                          if (w.id !== ratingWorker.id) return w;
+
+                          const existing = w.ocene || [];
+                          const alreadyRated = existing.findIndex(
+                            (o: any) => o.userId === currentUserId
+                          );
+
+                          let newOcene;
+                          if (alreadyRated >= 0) {
+                            newOcene = existing.map((o: any, i: number) =>
+                              i === alreadyRated
+                                ? { ...o, ocena: selectedStars }
+                                : o
+                            );
+                          } else {
+                            newOcene = [
+                              ...existing,
+                              { userId: currentUserId, ocena: selectedStars },
+                            ];
+                          }
+
+                          return { ...w, ocene: newOcene };
+                        })
+                      );
+
+                      setSelectedWorker((prev: any) => {
+                        if (!prev) return prev;
+                        const existing = prev.ocene || [];
                         const alreadyRated = existing.findIndex(
                           (o: any) => o.userId === currentUserId
                         );
-
                         let newOcene;
                         if (alreadyRated >= 0) {
                           newOcene = existing.map((o: any, i: number) =>
@@ -1062,60 +1195,28 @@ export default function Main() {
                             { userId: currentUserId, ocena: selectedStars },
                           ];
                         }
+                        return { ...prev, ocene: newOcene };
+                      });
 
-                        return { ...w, ocene: newOcene };
-                      })
-                    );
-
-                    setSelectedWorker((prev: any) => {
-                      if (!prev) return prev;
-                      const existing = prev.ocene || [];
-                      const alreadyRated = existing.findIndex(
-                        (o: any) => o.userId === currentUserId
-                      );
-                      let newOcene;
-                      if (alreadyRated >= 0) {
-                        newOcene = existing.map((o: any, i: number) =>
-                          i === alreadyRated
-                            ? { ...o, ocena: selectedStars }
-                            : o
-                        );
-                      } else {
-                        newOcene = [
-                          ...existing,
-                          { userId: currentUserId, ocena: selectedStars },
-                        ];
-                      }
-                      return { ...prev, ocene: newOcene };
-                    });
-
-                    setShowRateModal(false);
-                  }}
-                  style={{
-                    paddingHorizontal: 20,
-                    paddingVertical: 12,
-                    borderRadius: 10,
-                    backgroundColor: "#007AFF",
-                  }}
-                >
-                  <Text style={{ color: "#fff", fontWeight: "600" }}>
-                    Pošalji
-                  </Text>
-                </Pressable>
+                      setShowRateModal(false);
+                    }}
+                    style={{
+                      paddingHorizontal: 20,
+                      paddingVertical: 12,
+                      borderRadius: 10,
+                      backgroundColor: "#007AFF",
+                    }}
+                  >
+                    <Text style={{ color: "#fff", fontWeight: "600" }}>
+                      Pošalji
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
-          </View>
-        )}
-
-        {isTurista &&
-          activeSection !== "favorites" &&
-          activeSection !== "details" && (
-            <View style={styles.placeholder}>
-              <Text style={styles.placeholderText}>Pretraga apartmana</Text>
-            </View>
           )}
+        </View>
       </View>
-
       {/* PRICE MODAL */}
       <Modal visible={showPriceModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>

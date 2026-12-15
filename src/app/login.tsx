@@ -1,6 +1,16 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
+const API = "http://192.168.1.67:5000";
 
 export default function Login() {
   const { role } = useLocalSearchParams();
@@ -8,13 +18,127 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [waitingVerification, setWaitingVerification] = useState(false);
+  const [showCityInput, setShowCityInput] = useState(false);
+  const [city, setCity] = useState("");
+  const [pendingUser, setPendingUser] = useState<any>(null);
 
-  const handleSubmit = () => {
-    const userName = name || email.split("@")[0];
+  const handleSubmit = async () => {
+    if (!email || !password) {
+      Alert.alert("Greška", "Unesi email i lozinku");
+      return;
+    }
 
+    setLoading(true);
+
+    try {
+      const endpoint = isLogin ? "/login" : "/register";
+
+      const response = await fetch(`${API}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password,
+          name: name || email.split("@")[0],
+          role,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        Alert.alert("Greška", data.error || "Nešto nije u redu");
+        setLoading(false);
+        return;
+      }
+
+      if (isLogin) {
+        router.replace({
+          pathname: "/main",
+          params: {
+            role: data.user.role,
+            name: data.user.name,
+            email: data.user.email,
+            userId: data.user.id,
+          },
+        });
+      } else {
+        setWaitingVerification(true);
+        Alert.alert(
+          "Registracija uspešna",
+          "Poslali smo ti mejl. Otvori ga, klikni na link za verifikaciju, pa se vrati ovde i klikni 'Nastavi'."
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      Alert.alert("Greška", "Server nije dostupan");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const continueAfterVerification = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${API}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        Alert.alert("Greška", data.error || "Još nije verifikovan");
+        setLoading(false);
+        return;
+      }
+
+      // Pitaj za grad (za turistu i vlasnika)
+      if (data.user.role === "turista" || data.user.role === "vlasnik") {
+        setPendingUser(data.user);
+        setShowCityInput(true);
+        setWaitingVerification(false);
+      } else {
+        goToMain(data.user);
+      }
+    } catch (err) {
+      console.error(err);
+      Alert.alert("Greška", "Server nije dostupan");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveCityAndContinue = async () => {
+    if (city.trim() && pendingUser) {
+      try {
+        await fetch(`${API}/update-city`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: pendingUser.email,
+            city: city.trim(),
+          }),
+        });
+      } catch (e) {
+        console.log("Greška pri čuvanju grada");
+      }
+    }
+    goToMain(pendingUser);
+  };
+
+  const goToMain = (user: any) => {
     router.replace({
-      pathname: "/enter-city",
-      params: { role, name: userName },
+      pathname: "/main",
+      params: {
+        role: user.role,
+        name: user.name,
+        email: user.email,
+        userId: user.id,
+      },
     });
   };
 
@@ -23,7 +147,7 @@ export default function Login() {
       <Text style={styles.title}>{isLogin ? "Prijava" : "Registracija"}</Text>
       <Text style={styles.role}>Uloga: {role}</Text>
 
-      {!isLogin && (
+      {!isLogin && !showCityInput && (
         <>
           <Text style={styles.label}>Ime</Text>
           <TextInput
@@ -35,35 +159,85 @@ export default function Login() {
         </>
       )}
 
-      <Text style={styles.label}>Email</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Unesi email"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-      />
+      {!showCityInput && (
+        <>
+          <Text style={styles.label}>Email</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Unesi email"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
 
-      <Text style={styles.label}>Lozinka</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Unesi lozinku"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
+          <Text style={styles.label}>Lozinka</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Unesi lozinku"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
+        </>
+      )}
 
-      <Pressable style={styles.button} onPress={handleSubmit}>
-        <Text style={styles.buttonText}>
-          {isLogin ? "Prijavi se" : "Registruj se"}
-        </Text>
-      </Pressable>
+      {showCityInput && (
+        <View style={{ marginTop: 10 }}>
+          <Text style={styles.label}>Odakle si?</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="npr. Zlatibor, Beograd..."
+            value={city}
+            onChangeText={setCity}
+          />
+          <Pressable style={styles.button} onPress={saveCityAndContinue}>
+            <Text style={styles.buttonText}>Nastavi</Text>
+          </Pressable>
+        </View>
+      )}
 
-      <Pressable onPress={() => setIsLogin(!isLogin)}>
-        <Text style={styles.switch}>
-          {isLogin ? "Nemaš nalog? Registruj se" : "Već imaš nalog? Prijavi se"}
-        </Text>
-      </Pressable>
+      {!showCityInput && (
+        <>
+          {!waitingVerification ? (
+            <Pressable
+              style={[styles.button, loading && { opacity: 0.6 }]}
+              onPress={handleSubmit}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <Text style={styles.buttonText}>
+                  {isLogin ? "Prijavi se" : "Registruj se"}
+                </Text>
+              )}
+            </Pressable>
+          ) : (
+            <Pressable
+              style={[styles.button, { backgroundColor: "#28a745" }]}
+              onPress={continueAfterVerification}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <Text style={styles.buttonText}>
+                  Verifikovao sam se, nastavi
+                </Text>
+              )}
+            </Pressable>
+          )}
+
+          <Pressable onPress={() => setIsLogin(!isLogin)}>
+            <Text style={styles.switch}>
+              {isLogin
+                ? "Nemaš nalog? Registruj se"
+                : "Već imaš nalog? Prijavi se"}
+            </Text>
+          </Pressable>
+        </>
+      )}
 
       <Pressable onPress={() => router.replace("/")} style={styles.back}>
         <Text style={styles.backText}>← Nazad na početnu</Text>

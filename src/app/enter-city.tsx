@@ -1,15 +1,64 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 export default function EnterCity() {
-  const { role, name } = useLocalSearchParams();
+  const { role, name, email } = useLocalSearchParams();
   const [city, setCity] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const continueToApp = () => {
+  const continueToApp = async () => {
+    const cityValue = city.trim();
+
+    // Ako je unet grad → sačuvaj ga u bazu
+    if (cityValue && email) {
+      setLoading(true);
+      try {
+        const response = await fetch("http://localhost:5000/update-city", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: email,
+            city: cityValue,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          Alert.alert("Greška", data.error || "Nije uspelo čuvanje grada");
+          setLoading(false);
+          return;
+        }
+      } catch (err) {
+        Alert.alert("Greška", "Ne mogu da se povežem sa serverom");
+        console.error(err);
+        setLoading(false);
+        return;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // Idi dalje u aplikaciju
     router.replace({
       pathname: "/main",
-      params: { role, name, city: city.trim() },
+      params: {
+        role,
+        name,
+        email,
+        city: cityValue || "",
+      },
     });
   };
 
@@ -28,10 +77,18 @@ export default function EnterCity() {
         autoFocus
       />
 
-      <Pressable style={styles.button} onPress={continueToApp}>
-        <Text style={styles.buttonText}>
-          {city.trim() ? "Nastavi" : "Preskoči"}
-        </Text>
+      <Pressable
+        style={[styles.button, loading && { opacity: 0.6 }]}
+        onPress={continueToApp}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color="white" />
+        ) : (
+          <Text style={styles.buttonText}>
+            {city.trim() ? "Nastavi" : "Preskoči"}
+          </Text>
+        )}
       </Pressable>
     </View>
   );

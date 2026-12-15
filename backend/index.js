@@ -1,0 +1,403 @@
+const express = require("express");
+const cors = require("cors");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const nodemailer = require("nodemailer");
+const crypto = require("crypto");
+require("dotenv").config();
+const { Pool } = require("pg");
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false,
+  },
+});
+
+// Email transporter
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
+app.get("/", (req, res) => {
+  res.send("VoxHub Backend radi!");
+});
+
+app.get("/test-db", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT NOW()");
+    res.json({ time: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// TEST EMAIL
+app.get("/test-email", async (req, res) => {
+  try {
+    const info = await transporter.sendMail({
+      from: process.env.EMAIL_USER,
+      to: process.env.EMAIL_USER,
+      subject: "Test VoxHub",
+      text: "Ako ovo vidiš, mejl radi!",
+    });
+    console.log("Test mejl poslat:", info.response);
+    res.send("Mejl poslat, proveri inbox");
+  } catch (err) {
+    console.error("Greška:", err.message);
+    res.status(500).send(err.message);
+  }
+});
+
+// REGISTRACIJA
+app.post("/register", async (req, res) => {
+  const { email, password, name, role, phone, city } = req.body;
+
+  try {
+    const userExists = await pool.query(
+      "SELECT * FROM users WHERE email = $1",
+      [email]
+    );
+    if (userExists.rows.length > 0) {
+      return res.status(400).json({ error: "Email već postoji" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const userRole = (role || "turista").toLowerCase();
+    const verificationToken = crypto.randomBytes(32).toString("hex");
+
+    const newUser = await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, phone, city, verification_token, is_verified) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, false) 
+       RETURNING id, email, name, role`,
+      [
+        email,
+        hashedPassword,
+        name || email.split("@")[0],
+        userRole,
+        phone || null,
+        city || null,
+        verificationToken,
+      ]
+    );
+
+    // Pošalji verifikacioni mejl
+    const verificationLink = `http://192.168.1.67:5000/verify-email?token=${verificationToken}`;
+
+    const mailOptions = {
+      from: process.env.EMAIL_USER,
+      to: email,
+      subject: "VoxHub - Verifikacija naloga",
+      html: `
+        <h2>Dobrodošao u VoxHub!</h2>
+        <p>Klikni na dugme ispod da verifikuješ svoj nalog:</p>
+        <a href="${verificationLink}" 
+           style="background:#007bff;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">
+           Verifikuj nalog
+        </a>
+        <p>Ili kopiraj ovaj link u browser:</p>
+        <p>${verificationLink}</p>
+      `,
+    };
+
+    console.log("Pokušavam da pošaljem mejl na:", email);
+    console.log("EMAIL_USER:", process.env.EMAIL_USER);
+
+    try {
+      const info = await transporter.sendMail(mailOptions);
+      console.log("Mejl poslat uspešno:", info.response);
+    } catch (mailErr) {
+      console.error("Greška pri slanju mejla:", mailErr.message);
+    }
+
+    res.status(201).json({
+      message: "Registracija uspešna. Proveri email da verifikuješ nalog.",
+      user: newUser.rows[0],
+    });
+  } catch (err) {
+    console.error(err);
+    res
+      .status(500)
+      .json({ error: "Greška pri registraciji", details: err.message });
+  }
+});
+
+// VERIFIKACIJA EMAIL-a
+app.get("/verify-email", async (req, res) => {
+  const { token } = req.query;
+
+  if (!token) {
+    return res.status(400).send("Token nije prosleđen");
+  }
+
+  try {
+    const result = await pool.query(
+      "UPDATE users SET is_verified = true, verification_token = null WHERE verification_token = $1 RETURNING id",
+      [token]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(400).send("Nevažeći ili već iskorišćen token");
+    }
+
+    res.send(`
+      <html>
+        <body style="font-family: Arial; text-align: center; padding: 50px;">
+          <h2 style="color: #28a745;">Nalog je uspešno verifikovan!</h2>
+          <p>Sada možeš da se uloguješ u VoxHub.</p>
+        </body>
+      </html>
+    `);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Greška pri verifikaciji");
+  }
+});
+
+// LOGIN
+app.post("/login", async (req, res) => {
+  const { email, password } = req.body;
+
+  try {
+    const user = await pool.query("SELECT * FROM users WHERE email = $1", [
+      email,
+    ]);
+    if (user.rows.length === 0) {
+      return res.status(400).json({ error: "Pogrešan email ili lozinka" });
+    }
+
+    if (!user.rows[0].is_verified) {
+      return res
+        .status(400)
+        .json({ error: "Nalog nije verifikovan. Proveri email." });
+    }
+
+    const validPassword = await bcrypt.compare(
+      password,
+      user.rows[0].password_hash
+    );
+    if (!validPassword) {
+      return res.status(400).json({ error: "Pogrešan email ili lozinka" });
+    }
+
+    const token = jwt.sign(
+      {
+        id: user.rows[0].id,
+        email: user.rows[0].email,
+        role: user.rows[0].role,
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    res.json({
+      token,
+      user: {
+        id: user.rows[0].id,
+        email: user.rows[0].email,
+        name: user.rows[0].name,
+        role: user.rows[0].role,
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri prijavi" });
+  }
+});
+
+// AŽURIRAJ GRAD
+app.post("/update-city", async (req, res) => {
+  const { email, city } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ error: "Email je obavezan" });
+  }
+
+  try {
+    const result = await pool.query(
+      "UPDATE users SET city = $1 WHERE email = $2 RETURNING id, email, name, role, city",
+      [city || null, email]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Korisnik nije pronađen" });
+    }
+
+    res.json({ message: "Grad ažuriran", user: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri ažuriranju grada" });
+  }
+});
+
+// Pošalji mejl radniku za pristup apartmanu
+app.post("/send-access-email", async (req, res) => {
+  const { workerEmail, apartmentName, apartmentId, ownerName } = req.body;
+
+  if (!workerEmail || !apartmentName) {
+    return res.status(400).json({ error: "Nedostaju podaci" });
+  }
+
+  const mailOptions = {
+    from: process.env.EMAIL_USER,
+    to: workerEmail,
+    subject: `Pristup apartmanu: ${apartmentName}`,
+    html: `
+      <h2>Pozdrav,</h2>
+      <p>Vlasnik <strong>${ownerName || "nekretnine"}</strong> ti je poslao pristup za apartman <strong>${apartmentName}</strong>.</p>
+      <p>Klikni na dugme ispod da prihvatiš pristup:</p>
+      <a href="http://localhost:8081/accept-access?apartmentId=${apartmentId}&email=${encodeURIComponent(workerEmail)}" 
+         style="display:inline-block;padding:12px 24px;background:#007bff;color:white;text-decoration:none;border-radius:6px;margin:10px 0;">
+        Prihvati pristup
+      </a>
+      <p>Ako ne želiš pristup, možeš ignorisati ovaj mejl.</p>
+      <br/>
+      <p>VoxHub</p>
+    `,
+  };
+
+  try {
+    await transporter.sendMail(mailOptions);
+    res.json({ message: "Mejl poslat" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri slanju mejla" });
+  }
+});
+
+// GET svi apartmani
+app.get("/apartments", async (req, res) => {
+  const { owner_id } = req.query;
+
+  try {
+    let query = `
+      SELECT a.*, 
+             COALESCE(
+               json_agg(
+                 json_build_object('id', ai.id, 'image_url', ai.image_url)
+               ) FILTER (WHERE ai.id IS NOT NULL),
+               '[]'
+             ) as images
+      FROM apartments a
+      LEFT JOIN apartment_images ai ON a.id = ai.apartment_id
+    `;
+
+    const values = [];
+
+    if (owner_id) {
+      query += ` WHERE a.owner_id = $1`;
+      values.push(owner_id);
+    }
+
+    query += ` GROUP BY a.id ORDER BY a.created_at DESC`;
+
+    const result = await pool.query(query, values);
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST novi apartman
+app.post("/apartments", async (req, res) => {
+  const {
+    owner_id,
+    name,
+    city,
+    address,
+    description,
+    price_per_night,
+    lat,
+    lng,
+    images,
+    ownerName,
+    ownerEmail,
+    ownerPhone,
+    forSale,
+    maxGuests,
+    amenities,
+    type,
+  } = req.body;
+  console.log("Primio owner_id:", owner_id);
+  try {
+    const result = await pool.query(
+      `INSERT INTO apartments 
+        (owner_id, name, city, address, description, price_per_night, lat, lng,
+         owner_name, owner_email, owner_phone, for_sale, max_guests, amenities, type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       RETURNING *`,
+      [
+        owner_id || null,
+        name,
+        city,
+        address || null,
+        description || null,
+        price_per_night || null,
+        lat || null,
+        lng || null,
+        ownerName || null,
+        ownerEmail || null,
+        ownerPhone || null,
+        forSale || false,
+        maxGuests || 1,
+        amenities || [],
+        type || "Apartman",
+      ]
+    );
+
+    const apartment = result.rows[0];
+
+    if (images && images.length > 0) {
+      for (const imageUrl of images) {
+        await pool.query(
+          `INSERT INTO apartment_images (apartment_id, image_url) VALUES ($1, $2)`,
+          [apartment.id, imageUrl]
+        );
+      }
+    }
+
+    res.status(201).json({ ...apartment, images: images || [] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// BRISANJE NEKRETNINE
+app.delete("/apartments/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    await pool.query("DELETE FROM apartment_images WHERE apartment_id = $1", [
+      id,
+    ]);
+
+    const result = await pool.query(
+      "DELETE FROM apartments WHERE id = $1 RETURNING *",
+      [id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Nekretnina nije pronađena" });
+    }
+
+    res.json({ message: "Nekretnina uspešno obrisana" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri brisanju" });
+  }
+});
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server radi na portu ${PORT}`);
+});

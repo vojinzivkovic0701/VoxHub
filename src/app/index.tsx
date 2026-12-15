@@ -10,7 +10,7 @@ export default function Welcome() {
         <Pressable
           style={({ hovered }) => [styles.card, hovered && styles.cardHover]}
           onPress={() =>
-            router.push({ pathname: "/login", params: { role: "Vlasnik" } })
+            router.push({ pathname: "/login", params: { role: "vlasnik" } })
           }
         >
           <Text style={styles.cardTitle}>Vlasnik</Text>
@@ -20,7 +20,7 @@ export default function Welcome() {
         <Pressable
           style={({ hovered }) => [styles.card, hovered && styles.cardHover]}
           onPress={() =>
-            router.push({ pathname: "/login", params: { role: "Turista" } })
+            router.push({ pathname: "/login", params: { role: "turista" } })
           }
         >
           <Text style={styles.cardTitle}>Turista</Text>
@@ -30,7 +30,7 @@ export default function Welcome() {
         <Pressable
           style={({ hovered }) => [styles.card, hovered && styles.cardHover]}
           onPress={() =>
-            router.push({ pathname: "/login", params: { role: "Radnik" } })
+            router.push({ pathname: "/login", params: { role: "radnik" } })
           }
         >
           <Text style={styles.cardTitle}>Radnik</Text>
