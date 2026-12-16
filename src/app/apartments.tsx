@@ -1,5 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Image,
@@ -62,13 +62,41 @@ export default function Apartments({
   sidebarOpen,
   setSidebarOpen,
   userId,
+  onApartmentSelected,
 }: any) {
   const [showDetails, setShowDetails] = useState(false);
+  const [formSpecialRanges, setFormSpecialRanges] = useState<
+    { from: string; to: string; price: string }[]
+  >([{ from: "", to: "", price: "" }]);
+  const [yearlyPrices, setYearlyPrices] = useState<Record<number, number>>({});
   const [showCalendar, setShowCalendar] = useState(false);
   const [showAddApartment, setShowAddApartment] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [workerEmail, setWorkerEmail] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
+  useEffect(() => {
+    if (selectedApartment && !isTurista) {
+      if (selectedApartment.for_sale || selectedApartment.forSale) {
+        // Prodaja → odmah detalji
+        setShowDetails(true);
+        setShowCalendar(false);
+      } else {
+        // Izdavanje → kalendar
+        setShowCalendar(true);
+        setShowDetails(false);
+      }
+
+      // Učitaj price_rules
+      if (selectedApartment.price_rules) {
+        const rules = selectedApartment.price_rules;
+        if (rules.basePrice) setBasePrice(String(rules.basePrice));
+        if (rules.monthlyPrices) setYearlyPrices(rules.monthlyPrices);
+        if (rules.specialRanges) {
+          setSpecialRanges(rules.specialRanges); // za kalendar
+        }
+      }
+    }
+  }, [selectedApartment]);
   const deleteApartment = async () => {
     if (!apartmentToDelete) return;
 
@@ -129,6 +157,11 @@ export default function Apartments({
     null
   );
   const [search, setSearch] = useState("");
+  const [showPriceSetup, setShowPriceSetup] = useState(false);
+  const [basePrice, setBasePrice] = useState("45");
+  const [monthlyPrices, setMonthlyPrices] = useState<Record<number, string>>(
+    {}
+  );
   const [rightSidebarOpen, setRightSidebarOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -213,12 +246,18 @@ export default function Apartments({
     if (isTurista) {
       setShowDetails(true);
       setShowCalendar(false);
+    } else if (apt.for_sale || apt.forSale) {
+      // Prodaja
+      setShowDetails(true);
+      setShowCalendar(false);
     } else {
+      // Izdavanje
       setShowCalendar(true);
       setShowDetails(false);
     }
   };
   const [filterGuests, setFilterGuests] = useState("");
+  const [salePrice, setSalePrice] = useState("");
   const [filterRating, setFilterRating] = useState("");
   const [filterAmenities, setFilterAmenities] = useState<string[]>([]);
   const [filterDistance, setFilterDistance] = useState("");
@@ -268,12 +307,75 @@ export default function Apartments({
   };
 
   const getPriceForDate = (day: number, month: number, year: number) => {
-    const date = new Date(year, month, day);
-    const range = priceRanges.find(
-      (r) => date >= parseDate(r.start) && date < parseDate(r.end)
-    );
-    return range ? range.price : 50;
+    const currentDayMonth = month * 100 + day;
+
+    // 1. Specijalni periodi (važe svake godine)
+    for (const range of specialRanges) {
+      if (!range.from || !range.to || !range.price) continue;
+
+      const [fromDay, fromMonth] = range.from.split(".").map(Number);
+      const [toDay, toMonth] = range.to.split(".").map(Number);
+
+      const start = (fromMonth - 1) * 100 + fromDay;
+      const end = (toMonth - 1) * 100 + toDay;
+
+      // Ako period prelazi u sledeću godinu (npr. 25.12 – 05.01)
+      if (start > end) {
+        if (currentDayMonth >= start || currentDayMonth <= end) {
+          return Number(range.price);
+        }
+      } else {
+        if (currentDayMonth >= start && currentDayMonth <= end) {
+          return Number(range.price);
+        }
+      }
+    }
+
+    // 2. Mesečna cena
+    if (yearlyPrices[month] !== undefined) {
+      return yearlyPrices[month];
+    }
+
+    return Number(basePrice) || 50;
   };
+
+  const getCurrentPrice = (apt: any) => {
+    if (!apt.price_rules) return apt.pricePerNight || 0;
+
+    const today = new Date();
+    const day = today.getDate();
+    const month = today.getMonth();
+    const year = today.getFullYear();
+
+    // Specijalni periodi
+    if (apt.price_rules.specialRanges) {
+      for (const range of apt.price_rules.specialRanges) {
+        if (!range.from || !range.to || !range.price) continue;
+        const [fromDay, fromMonth] = range.from.split(".").map(Number);
+        const [toDay, toMonth] = range.to.split(".").map(Number);
+        const start = (fromMonth - 1) * 100 + fromDay;
+        const end = (toMonth - 1) * 100 + toDay;
+        const current = month * 100 + day;
+
+        if (start > end) {
+          if (current >= start || current <= end) return Number(range.price);
+        } else {
+          if (current >= start && current <= end) return Number(range.price);
+        }
+      }
+    }
+
+    // Mesečna cena
+    if (apt.price_rules.monthlyPrices?.[month] !== undefined) {
+      return apt.price_rules.monthlyPrices[month];
+    }
+
+    return apt.price_rules.basePrice || apt.pricePerNight || 0;
+  };
+
+  const [specialRanges, setSpecialRanges] = useState<
+    { from: string; to: string; price: string }[]
+  >([{ from: "", to: "", price: "" }]);
 
   const getCityAttractions = (city: string) => {
     const data: Record<string, { name: string; type: string }[]> = {
@@ -348,9 +450,11 @@ export default function Apartments({
           ownerEmail,
           ownerPhone,
           forSale: rentOrBuy === "buy",
-          maxGuests: Number(maxGuests) || 1,
+          max_guests: Number(maxGuests) || 1,
           amenities,
-          type: "Apartman", // ili kako god imaš
+          type: "Apartman",
+          price_per_night:
+            rentOrBuy === "buy" ? Number(salePrice) || null : null,
         }),
       });
 
@@ -358,6 +462,9 @@ export default function Apartments({
 
       if (res.ok) {
         alert("Nekretnina sačuvana!");
+        if (rentOrBuy === "rent") {
+          setShowPriceSetup(true);
+        }
         setApartments((prev: any[]) => [data, ...prev]);
 
         // Reset
@@ -370,6 +477,7 @@ export default function Apartments({
         setOwnerPhone("");
         setMaxGuests("");
         setAmenities([]);
+        setSalePrice("");
         setShowAddApartment(false);
       } else {
         alert("Greška: " + (data.error || "Nešto je pošlo po zlu"));
@@ -420,9 +528,15 @@ export default function Apartments({
 
     if (selectingDate === "checkin") setCheckInDate(f);
     else if (selectingDate === "checkout") setCheckOutDate(f);
-    else if (selectingDate === "priceStart") setPriceStartDate(f);
-    else if (selectingDate === "priceEnd") setPriceEndDate(f);
-    else if (selectingDate === "filterFrom") {
+    else if (selectingDate === "priceStart") {
+      const newRanges = [...formSpecialRanges];
+      newRanges[0].from = f;
+      setFormSpecialRanges(newRanges);
+    } else if (selectingDate === "priceEnd") {
+      const newRanges = [...formSpecialRanges];
+      newRanges[0].to = f;
+      setFormSpecialRanges(newRanges);
+    } else if (selectingDate === "filterFrom") {
       setFilterDateFrom(f);
     } else if (selectingDate === "filterTo") {
       if (filterDateFrom) {
@@ -537,8 +651,8 @@ export default function Apartments({
   const getFilteredApartments = () => {
     return apartments.filter((apt: any) => {
       // Izdavanje / Prodaja
-      if (rentOrBuy === "rent" && apt.forSale) return false;
-      if (rentOrBuy === "buy" && !apt.forSale) return false;
+      if (rentOrBuy === "rent" && apt.for_sale) return false;
+      if (rentOrBuy === "buy" && !apt.for_sale) return false;
 
       // Tip
       if (filterPropertyType !== "Sve" && apt.type !== filterPropertyType)
@@ -619,6 +733,18 @@ export default function Apartments({
               placeholder="Opis..."
               multiline
             />
+            {rentOrBuy === "buy" && (
+              <>
+                <Text style={styles.formLabel}>Ukupna cena (€) *</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={salePrice}
+                  onChangeText={setSalePrice}
+                  keyboardType="numeric"
+                  placeholder="npr. 85000"
+                />
+              </>
+            )}
             <Text style={styles.formLabel}>Ime vlasnika *</Text>
             <TextInput
               style={styles.formInput}
@@ -854,7 +980,10 @@ export default function Apartments({
               >
                 <Pressable
                   style={styles.editButton}
-                  onPress={() => setShowEditPrice(true)}
+                  onPress={() => {
+                    setFormSpecialRanges([{ from: "", to: "", price: "" }]);
+                    setShowEditPrice(true);
+                  }}
                 >
                   <Text style={styles.editButtonText}>Izmeni cene</Text>
                 </Pressable>
@@ -1228,9 +1357,24 @@ export default function Apartments({
                 return (
                   <>
                     {filteredCities.map((city) => {
-                      const cityApartments = filtered.filter(
+                      let cityApartments = filtered.filter(
                         (a: any) => a.city === city
                       );
+
+                      // Sortiranje
+                      cityApartments = cityApartments.sort((a: any, b: any) => {
+                        const priceA = getCurrentPrice(a);
+                        const priceB = getCurrentPrice(b);
+
+                        if (sortType === "price-asc") return priceA - priceB;
+                        if (sortType === "price-desc") return priceB - priceA;
+                        if (sortType === "rating-desc")
+                          return (b.rating || 0) - (a.rating || 0);
+                        if (sortType === "rating-asc")
+                          return (a.rating || 0) - (b.rating || 0);
+                        return 0;
+                      });
+
                       if (cityApartments.length === 0) return null;
 
                       return (
@@ -1379,9 +1523,13 @@ export default function Apartments({
                                     </View>
 
                                     <Text style={styles.cardPrice}>
-                                      {apt.pricePerNight
-                                        ? `${apt.pricePerNight}€`
-                                        : "Cena na upit"}
+                                      {apt.for_sale || apt.forSale
+                                        ? apt.price_per_night
+                                          ? `${apt.price_per_night}€`
+                                          : "Cena na upit"
+                                        : getCurrentPrice(apt) > 0
+                                          ? `${getCurrentPrice(apt)}€`
+                                          : "Cena na upit"}
                                     </Text>
                                   </Pressable>
                                 ))}
@@ -1444,7 +1592,7 @@ export default function Apartments({
           </View>
         )}
         <Modal visible={showDatePicker} transparent animationType="fade">
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, { zIndex: 9999 }]}>
             <View style={styles.miniCalendarModal}>
               <View style={styles.miniMonthNav}>
                 <Pressable
@@ -1577,45 +1725,170 @@ export default function Apartments({
             animationType="fade"
           >
             <View style={styles.modalOverlay}>
-              <View style={styles.miniCalendarModal}>
+              <View
+                style={[
+                  styles.miniCalendarModal,
+                  { width: 380, maxHeight: "90%" },
+                ]}
+              >
                 <Text style={styles.formTitle}>Izmeni cene</Text>
 
-                {/* Datum od */}
+                {/* Specijalni periodi */}
+                <Text style={styles.formLabel}>
+                  Specijalni periodi (imaju prioritet)
+                </Text>
+                {formSpecialRanges.map((range, index) => (
+                  <View key={index} style={{ marginBottom: 12 }}>
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <Pressable
+                        style={[styles.formInput, { flex: 1 }]}
+                        onPress={() => {
+                          setSelectingDate("priceStart");
+                          setShowDatePicker(true);
+                        }}
+                      >
+                        <Text style={{ color: range.from ? "#000" : "#999" }}>
+                          {range.from || "Od"}
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        style={[styles.formInput, { flex: 1 }]}
+                        onPress={() => {
+                          setSelectingDate("priceEnd");
+                          setShowDatePicker(true);
+                        }}
+                      >
+                        <Text style={{ color: range.to ? "#000" : "#999" }}>
+                          {range.to || "Do"}
+                        </Text>
+                      </Pressable>
+
+                      <TextInput
+                        style={[
+                          styles.formInput,
+                          { width: 70, marginBottom: 0 },
+                        ]}
+                        value={range.price}
+                        onChangeText={(text) => {
+                          const newRanges = [...formSpecialRanges];
+                          newRanges[index].price = text;
+                          setFormSpecialRanges(newRanges);
+                        }}
+                        keyboardType="numeric"
+                        placeholder="€"
+                      />
+                    </View>
+                  </View>
+                ))}
+
                 <Pressable
-                  style={styles.formInput}
-                  onPress={() => {
-                    setSelectingDate("priceStart");
-                    setShowDatePicker(true);
-                  }}
+                  style={[
+                    styles.saveGuestButton,
+                    { backgroundColor: "#007bff", marginTop: 4 },
+                  ]}
+                  onPress={() =>
+                    setFormSpecialRanges([
+                      ...formSpecialRanges,
+                      { from: "", to: "", price: "" },
+                    ])
+                  }
                 >
-                  <Text style={{ color: priceStartDate ? "#000" : "#999" }}>
-                    {priceStartDate || "Datum od (DD.MM.YYYY)"}
-                  </Text>
+                  <Text style={styles.saveGuestText}>+ Dodaj period</Text>
                 </Pressable>
 
-                {/* Datum do */}
+                {/* Mesečne cene */}
+                <Text style={[styles.formLabel, { marginTop: 20 }]}>
+                  Cene po mesecima
+                </Text>
+                <ScrollView style={{ maxHeight: 260 }}>
+                  {months.map((month, index) => (
+                    <View
+                      key={index}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        marginBottom: 8,
+                      }}
+                    >
+                      <Text style={{ width: 100 }}>{month}</Text>
+                      <TextInput
+                        style={[styles.formInput, { flex: 1, marginBottom: 0 }]}
+                        value={
+                          monthlyPrices[index] ||
+                          String(yearlyPrices[index] || basePrice)
+                        }
+                        onChangeText={(text) =>
+                          setMonthlyPrices((prev) => ({
+                            ...prev,
+                            [index]: text,
+                          }))
+                        }
+                        keyboardType="numeric"
+                        placeholder={basePrice}
+                      />
+                    </View>
+                  ))}
+                </ScrollView>
+
                 <Pressable
-                  style={styles.formInput}
-                  onPress={() => {
-                    setSelectingDate("priceEnd");
-                    setShowDatePicker(true);
+                  style={styles.saveGuestButton}
+                  onPress={async () => {
+                    const prices: Record<number, number> = {};
+                    for (let i = 0; i < 12; i++) {
+                      prices[i] = monthlyPrices[i]
+                        ? Number(monthlyPrices[i])
+                        : Number(basePrice);
+                    }
+                    setYearlyPrices(prices);
+
+                    const existing =
+                      selectedApartment?.price_rules?.specialRanges || [];
+                    const newOnes = formSpecialRanges.filter(
+                      (r) => r.from && r.to && r.price
+                    );
+
+                    const priceRules = {
+                      basePrice: Number(basePrice),
+                      monthlyPrices: prices,
+                      specialRanges: [...existing, ...newOnes],
+                    };
+
+                    try {
+                      const res = await fetch(
+                        `https://voxhub.onrender.com/apartments/${selectedApartment.id}`,
+                        {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ price_rules: priceRules }),
+                        }
+                      );
+
+                      if (res.ok) {
+                        const updated = {
+                          ...selectedApartment,
+                          price_rules: priceRules,
+                        };
+                        setSelectedApartment(updated);
+                        setApartments((prev: any[]) =>
+                          prev.map((a: any) =>
+                            a.id === selectedApartment.id ? updated : a
+                          )
+                        );
+                        setSpecialRanges(priceRules.specialRanges); // ažuriraj kalendar
+                        alert("Cene sačuvane");
+                      } else {
+                        alert("Greška pri čuvanju");
+                      }
+                    } catch (err) {
+                      alert("Greška u konekciji");
+                    }
+
+                    setShowEditPrice(false);
+                    setFormSpecialRanges([{ from: "", to: "", price: "" }]);
                   }}
                 >
-                  <Text style={{ color: priceEndDate ? "#000" : "#999" }}>
-                    {priceEndDate || "Datum do (DD.MM.YYYY)"}
-                  </Text>
-                </Pressable>
-
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="Nova cena (€)"
-                  value={newPrice}
-                  onChangeText={setNewPrice}
-                  keyboardType="numeric"
-                />
-
-                <Pressable style={styles.saveGuestButton} onPress={savePrice}>
-                  <Text style={styles.saveGuestText}>Sačuvaj</Text>
+                  <Text style={styles.saveGuestText}>Sačuvaj izmene</Text>
                 </Pressable>
 
                 <Pressable
@@ -1862,6 +2135,145 @@ export default function Apartments({
             </Pressable>
           </View>
         </View>
+      )}
+      {showPriceSetup && (
+        <Modal visible transparent animationType="fade">
+          <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.miniCalendarModal,
+                { width: 380, maxHeight: "90%" },
+              ]}
+            >
+              <Text style={styles.formTitle}>Podesi cene</Text>
+
+              {/* Specijalni periodi */}
+              <Text style={styles.formLabel}>
+                Specijalni periodi (imaju prioritet)
+              </Text>
+              {formSpecialRanges.map((range, index) => (
+                <View key={index} style={{ marginBottom: 12 }}>
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <Pressable
+                      style={[styles.formInput, { flex: 1 }]}
+                      onPress={() => {
+                        setSelectingDate("priceStart");
+                        setShowDatePicker(true);
+                      }}
+                    >
+                      <Text style={{ color: range.from ? "#000" : "#999" }}>
+                        {range.from || "Od"}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      style={[styles.formInput, { flex: 1 }]}
+                      onPress={() => {
+                        setSelectingDate("priceEnd");
+                        setShowDatePicker(true);
+                      }}
+                    >
+                      <Text style={{ color: range.to ? "#000" : "#999" }}>
+                        {range.to || "Do"}
+                      </Text>
+                    </Pressable>
+
+                    <TextInput
+                      style={[styles.formInput, { width: 70, marginBottom: 0 }]}
+                      value={range.price}
+                      onChangeText={(text) => {
+                        const newRanges = [...formSpecialRanges];
+                        newRanges[index].price = text;
+                        setFormSpecialRanges(newRanges);
+                      }}
+                      keyboardType="numeric"
+                      placeholder="€"
+                    />
+                  </View>
+                </View>
+              ))}
+
+              <Pressable
+                style={[
+                  styles.saveGuestButton,
+                  { backgroundColor: "#007bff", marginTop: 4 },
+                ]}
+                onPress={() =>
+                  setFormSpecialRanges([
+                    ...formSpecialRanges,
+                    { from: "", to: "", price: "" },
+                  ])
+                }
+              >
+                <Text style={styles.saveGuestText}>+ Dodaj period</Text>
+              </Pressable>
+
+              {/* Mesečne cene */}
+              <Text style={[styles.formLabel, { marginTop: 20 }]}>
+                Cene po mesecima
+              </Text>
+              <ScrollView style={{ maxHeight: 260 }}>
+                {months.map((month, index) => (
+                  <View
+                    key={index}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      marginBottom: 8,
+                    }}
+                  >
+                    <Text style={{ width: 100 }}>{month}</Text>
+                    <TextInput
+                      style={[styles.formInput, { flex: 1, marginBottom: 0 }]}
+                      value={
+                        monthlyPrices[index] ||
+                        String(yearlyPrices[index] || basePrice)
+                      }
+                      onChangeText={(text) =>
+                        setMonthlyPrices((prev) => ({ ...prev, [index]: text }))
+                      }
+                      keyboardType="numeric"
+                      placeholder={basePrice}
+                    />
+                  </View>
+                ))}
+              </ScrollView>
+
+              <Pressable
+                style={styles.saveGuestButton}
+                onPress={() => {
+                  const prices: Record<number, number> = {};
+                  for (let i = 0; i < 12; i++) {
+                    const val = monthlyPrices[i];
+                    prices[i] = val ? Number(val) : Number(basePrice);
+                  }
+                  setYearlyPrices(prices);
+
+                  const newOnes = formSpecialRanges.filter(
+                    (r) => r.from && r.to && r.price
+                  );
+                  setSpecialRanges(newOnes);
+
+                  alert("Cene sačuvane");
+                  setShowPriceSetup(false);
+                  setFormSpecialRanges([{ from: "", to: "", price: "" }]);
+                }}
+              >
+                <Text style={styles.saveGuestText}>Sačuvaj cene</Text>
+              </Pressable>
+
+              <Pressable
+                style={[
+                  styles.saveGuestButton,
+                  { backgroundColor: "#666", marginTop: 8 },
+                ]}
+                onPress={() => setShowPriceSetup(false)}
+              >
+                <Text style={styles.saveGuestText}>Preskoči</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
       )}
     </View>
   );

@@ -27,6 +27,39 @@ export default function ApartmentDetails({
   const [showRateModal, setShowRateModal] = useState(false);
   const [selectedStars, setSelectedStars] = useState(0);
 
+  const getCurrentPrice = (apt: any) => {
+    if (!apt.price_rules) return apt.pricePerNight || 0;
+
+    const today = new Date();
+    const day = today.getDate();
+    const month = today.getMonth();
+
+    // Specijalni periodi
+    if (apt.price_rules.specialRanges) {
+      for (const range of apt.price_rules.specialRanges) {
+        if (!range.from || !range.to || !range.price) continue;
+        const [fromDay, fromMonth] = range.from.split(".").map(Number);
+        const [toDay, toMonth] = range.to.split(".").map(Number);
+        const start = (fromMonth - 1) * 100 + fromDay;
+        const end = (toMonth - 1) * 100 + toDay;
+        const current = month * 100 + day;
+
+        if (start > end) {
+          if (current >= start || current <= end) return Number(range.price);
+        } else {
+          if (current >= start && current <= end) return Number(range.price);
+        }
+      }
+    }
+
+    // Mesečna cena
+    if (apt.price_rules.monthlyPrices?.[month] !== undefined) {
+      return apt.price_rules.monthlyPrices[month];
+    }
+
+    return apt.price_rules.basePrice || apt.pricePerNight || 0;
+  };
+
   const ocene = apartment.ocene || [];
   const avg =
     ocene.length > 0
@@ -75,16 +108,21 @@ export default function ApartmentDetails({
       <View style={styles.section}>
         <Text style={styles.label}>Cena</Text>
         <Text style={styles.price}>
-          {apartment.pricePerNight
-            ? `${apartment.pricePerNight}€ / noć`
-            : "Na upit"}
+          {apartment.for_sale || apartment.forSale
+            ? apartment.price_per_night
+              ? `${apartment.price_per_night}€`
+              : "Cena na upit"
+            : (() => {
+                const price = getCurrentPrice(apartment);
+                return price > 0 ? `${price}€ / noć` : "Na upit";
+              })()}
         </Text>
       </View>
 
       <View style={styles.section}>
         <Text style={styles.label}>Maksimalan broj gostiju</Text>
         <Text style={styles.value}>
-          {apartment.maxGuests || "Nije navedeno"}
+          {apartment.max_guests || apartment.maxGuests || "Nije navedeno"}
         </Text>
       </View>
 
@@ -99,9 +137,9 @@ export default function ApartmentDetails({
 
       <View style={styles.section}>
         <Text style={styles.label}>Kontakt</Text>
-        <Text style={styles.value}>{apartment.ownerName || "-"}</Text>
-        <Text style={styles.value}>{apartment.ownerPhone || "-"}</Text>
-        <Text style={styles.value}>{apartment.ownerEmail || "-"}</Text>
+        <Text style={styles.value}>{apartment.owner_name || "-"}</Text>
+        <Text style={styles.value}>{apartment.owner_phone || "-"}</Text>
+        <Text style={styles.value}>{apartment.owner_email || "-"}</Text>
       </View>
 
       {/* Ocene - sada na dnu */}

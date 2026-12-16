@@ -83,9 +83,11 @@ export default function Main() {
   };
   const [myWorkerId, setMyWorkerId] = useState<string | null>(null);
   const openApartment = (apt: any) => {
-    setSelectedApartment(apt);
+    setSelectedApartment(null);
+    setTimeout(() => {
+      setSelectedApartment(apt);
+    }, 0);
     setActiveSection("apartments");
-    // ako trebaš još nešto
   };
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [apartments, setApartments] = useState<any[]>([]);
@@ -251,62 +253,27 @@ export default function Main() {
                     </Pressable>
                     {rentListOpen && (
                       <View style={styles.apartmentList}>
-                        <Pressable
-                          style={styles.apartmentItem}
-                          onPress={() =>
-                            openApartment({
-                              name: "Apartman Zlatibor 1",
-                              city: "Zlatibor",
-                              desc: "Apartman sa pogledom na jezero",
-                            })
-                          }
-                        >
-                          <Text style={styles.apartmentItemText}>
-                            Apartman Zlatibor 1
+                        {apartments
+                          .filter((apt) => !apt.for_sale)
+                          .map((apt) => (
+                            <Pressable
+                              key={apt.id}
+                              style={styles.apartmentItem}
+                              onPress={() => openApartment(apt)}
+                            >
+                              <Text style={styles.apartmentItemText}>
+                                {apt.name}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        {apartments.filter((apt) => !apt.for_sale).length ===
+                          0 && (
+                          <Text
+                            style={{ color: "#666", padding: 10, fontSize: 12 }}
+                          >
+                            Nema nekretnina za izdavanje
                           </Text>
-                        </Pressable>
-                        <Pressable
-                          style={styles.apartmentItem}
-                          onPress={() =>
-                            openApartment({
-                              name: "Apartman Zlatibor 2",
-                              city: "Zlatibor",
-                              desc: "Moderan apartman u centru",
-                            })
-                          }
-                        >
-                          <Text style={styles.apartmentItemText}>
-                            Apartman Zlatibor 2
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          style={styles.apartmentItem}
-                          onPress={() =>
-                            openApartment({
-                              name: "Apartman Beograd 1",
-                              city: "Beograd",
-                              desc: "Apartman u centru Beograda",
-                            })
-                          }
-                        >
-                          <Text style={styles.apartmentItemText}>
-                            Apartman Beograd 1
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          style={styles.apartmentItem}
-                          onPress={() =>
-                            openApartment({
-                              name: "Studio Novi Sad",
-                              city: "Novi Sad",
-                              desc: "Studio apartman",
-                            })
-                          }
-                        >
-                          <Text style={styles.apartmentItemText}>
-                            Studio Novi Sad
-                          </Text>
-                        </Pressable>
+                        )}
                       </View>
                     )}
 
@@ -318,20 +285,27 @@ export default function Main() {
                     </Pressable>
                     {buyListOpen && (
                       <View style={styles.apartmentList}>
-                        <Pressable
-                          style={styles.apartmentItem}
-                          onPress={() =>
-                            openApartment({
-                              name: "Kuća Zlatibor",
-                              city: "Zlatibor",
-                              desc: "Kuća za prodaju",
-                            })
-                          }
-                        >
-                          <Text style={styles.apartmentItemText}>
-                            Kuća Zlatibor
+                        {apartments
+                          .filter((apt) => apt.for_sale)
+                          .map((apt) => (
+                            <Pressable
+                              key={apt.id}
+                              style={styles.apartmentItem}
+                              onPress={() => openApartment(apt)}
+                            >
+                              <Text style={styles.apartmentItemText}>
+                                {apt.name}
+                              </Text>
+                            </Pressable>
+                          ))}
+                        {apartments.filter((apt) => apt.for_sale).length ===
+                          0 && (
+                          <Text
+                            style={{ color: "#666", padding: 10, fontSize: 12 }}
+                          >
+                            Nema nekretnina za prodaju
                           </Text>
-                        </Pressable>
+                        )}
                       </View>
                     )}
                   </View>
@@ -876,6 +850,9 @@ export default function Main() {
               sidebarOpen={sidebarOpen}
               setSidebarOpen={setSidebarOpen}
               userId={userId}
+              onApartmentSelected={(apt: any) => {
+                setSelectedApartment(apt);
+              }}
             />
           )}
 
