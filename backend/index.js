@@ -397,6 +397,31 @@ app.delete("/apartments/:id", async (req, res) => {
   }
 });
 
+// AŽURIRAJ APARTMAN (price_rules i ostalo)
+app.patch("/apartments/:id", async (req, res) => {
+  const { id } = req.params;
+  const { price_rules } = req.body;
+
+  try {
+    const result = await pool.query(
+      `UPDATE apartments 
+       SET price_rules = COALESCE($1, price_rules)
+       WHERE id = $2 
+       RETURNING *`,
+      [price_rules || null, id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Apartman nije pronađen" });
+    }
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server radi na portu ${PORT}`);
