@@ -495,6 +495,48 @@ app.patch("/apartments/:id", async (req, res) => {
   }
 });
 
+// POST novi booking (gost)
+app.post("/bookings", async (req, res) => {
+  const {
+    apartment_id,
+    start_date,
+    end_date,
+    status,
+    total_price,
+    guest_name,
+    guest_phone,
+    guests_count,
+  } = req.body;
+
+  if (!apartment_id || !start_date || !end_date) {
+    return res.status(400).json({ error: "Nedostaju obavezni podaci" });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO bookings 
+        (apartment_id, start_date, end_date, status, total_price, guest_name, guest_phone, guests_count)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [
+        apartment_id,
+        start_date,
+        end_date,
+        status || "confirmed",
+        total_price || 0,
+        guest_name || null,
+        guest_phone || null,
+        guests_count || 1,
+      ]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server radi na portu ${PORT}`);

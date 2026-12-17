@@ -71,6 +71,10 @@ export default function Apartments({
   const [yearlyPrices, setYearlyPrices] = useState<Record<number, number>>({});
   const [showCalendar, setShowCalendar] = useState(false);
   const [showAddApartment, setShowAddApartment] = useState(false);
+  const [guestPhone, setGuestPhone] = useState("");
+  const [guestCount, setGuestCount] = useState("1");
+  const [selectedGuest, setSelectedGuest] = useState<any>(null);
+  const [showGuestDetails, setShowGuestDetails] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [workerEmail, setWorkerEmail] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -201,7 +205,15 @@ export default function Apartments({
     | null
   >(null);
   const [bookedRanges, setBookedRanges] = useState<
-    { start: string; end: string }[]
+    {
+      start: string;
+      end: string;
+      name: string;
+      phone: string;
+      guests: number;
+      total: number;
+      id?: string;
+    }[]
   >([]);
   const [priceRanges, setPriceRanges] = useState<PriceRange[]>([]);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -306,6 +318,20 @@ export default function Apartments({
     return bookedRanges.some(
       (r) => date >= parseDate(r.start) && date < parseDate(r.end)
     );
+  };
+
+  const getGuestForDate = (day: number, month: number, year: number) => {
+    const date = new Date(year, month, day);
+    return bookedRanges.find(
+      (r) => date >= parseDate(r.start) && date < parseDate(r.end)
+    );
+  };
+
+  const getInitials = (name: string) => {
+    if (!name) return "";
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0][0].toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   };
 
   const getPriceForDate = (day: number, month: number, year: number) => {
@@ -507,7 +533,7 @@ export default function Apartments({
         owner_email: ownerEmail,
         owner_phone: ownerPhone,
         max_guests: Number(maxGuests) || 1,
-        amenities, // ovo mora da bude tu
+        amenities: amenities,
         price_per_night:
           editingApartment.for_sale || editingApartment.forSale
             ? Number(salePrice) || null
@@ -546,6 +572,7 @@ export default function Apartments({
           city: extractCity(aptLocation),
           description: aptDescription,
           owner_name: ownerName,
+          amenities: amenities,
           owner_email: ownerEmail,
           owner_phone: ownerPhone,
           max_guests: Number(maxGuests) || 1,
@@ -566,6 +593,7 @@ export default function Apartments({
                   owner_email: ownerEmail,
                   owner_phone: ownerPhone,
                   max_guests: Number(maxGuests) || 1,
+                  amenities: amenities,
                   images: aptImages,
                 }
               : a
@@ -582,21 +610,69 @@ export default function Apartments({
     }
   };
 
-  const saveGuest = () => {
-    if (!checkInDate || !checkOutDate) {
-      alert("Unesi datume");
+  const saveGuest = async () => {
+    if (!checkInDate || !checkOutDate || !guestName.trim()) {
+      alert("Unesi ime, datum dolaska i odlaska");
       return;
     }
-    setBookedRanges([
-      ...bookedRanges,
-      { start: checkInDate, end: checkOutDate },
-    ]);
-    setCheckInDate("");
-    setCheckOutDate("");
-    setGuestName(""); // ← dodaj ovo
-    setShowAddGuest(false);
-    setSelectingDate(null);
-    console.log("Gost sačuvan");
+    if (!selectedApartment) {
+      alert("Nije izabran apartman");
+      return;
+    }
+
+    const nights = calculateNights(checkInDate, checkOutDate);
+    const total = nights * 50;
+
+    try {
+      const res = await fetch("https://voxhub.onrender.com/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          apartment_id: selectedApartment.id,
+          start_date: checkInDate.split(".").reverse().join("-"),
+          end_date: checkOutDate.split(".").reverse().join("-"),
+          status: "confirmed",
+          total_price: total,
+          guest_name: guestName.trim(),
+          guest_phone: guestPhone.trim(),
+          guests_count: Number(guestCount) || 1,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+
+        setBookedRanges((prev) => [
+          ...prev,
+          {
+            start: checkInDate,
+            end: checkOutDate,
+            name: guestName.trim(),
+            phone: guestPhone.trim(),
+            guests: Number(guestCount) || 1,
+            total,
+            id: data.id,
+          },
+        ]);
+
+        setCheckInDate("");
+        setCheckOutDate("");
+        setGuestName("");
+        setGuestPhone("");
+        setGuestCount("1");
+        setShowAddGuest(false);
+        setSelectingDate(null);
+        alert("Gost sačuvan");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(
+          "Greška: " + (err.message || err.error || "Nije moguće sačuvati")
+        );
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Greška u konekciji");
+    }
   };
 
   const savePrice = () => {
@@ -715,14 +791,26 @@ export default function Apartments({
     for (let day = 1; day <= daysInMonth; day++) {
       const booked = isDateBooked(day, month, year);
       const price = getPriceForDate(day, month, year);
+      const guest = getGuestForDate(day, month, year);
+
       days.push(
-        <View
+        <Pressable
           key={day}
           style={[styles.day, booked ? styles.dayBooked : styles.dayFree]}
+          onPress={() => {
+            if (guest) {
+              setSelectedGuest(guest);
+              setShowGuestDetails(true);
+            }
+          }}
         >
           <Text style={styles.dayText}>{day}</Text>
-          {!booked && <Text style={styles.priceText}>{price}€</Text>}
-        </View>
+          {booked && guest ? (
+            <Text style={styles.priceText}>{getInitials(guest.name)}</Text>
+          ) : (
+            !booked && <Text style={styles.priceText}>{price}€</Text>
+          )}
+        </Pressable>
       );
     }
 
@@ -2193,6 +2281,21 @@ export default function Apartments({
                   onChangeText={setGuestName}
                 />
 
+                <TextInput
+                  style={styles.formInput}
+                  placeholder="Broj telefona"
+                  value={guestPhone}
+                  onChangeText={setGuestPhone}
+                  keyboardType="phone-pad"
+                />
+
+                <TextInput
+                  style={styles.formInput}
+                  placeholder="Broj gostiju"
+                  value={guestCount}
+                  onChangeText={setGuestCount}
+                  keyboardType="numeric"
+                />
                 <Pressable
                   style={styles.formInput}
                   onPress={() => {
@@ -2251,6 +2354,54 @@ export default function Apartments({
             </View>
           </Modal>
         )}
+
+        <Modal visible={showGuestDetails} transparent animationType="fade">
+          <View style={styles.modalOverlay}>
+            <View style={styles.miniCalendarModal}>
+              <Text style={styles.formTitle}>Detalji boravka</Text>
+
+              {selectedGuest && (
+                <>
+                  <Text style={styles.formLabel}>Gost</Text>
+                  <Text style={styles.formInput}>{selectedGuest.name}</Text>
+
+                  <Text style={styles.formLabel}>Od - Do</Text>
+                  <Text style={styles.formInput}>
+                    {selectedGuest.start} – {selectedGuest.end}
+                  </Text>
+
+                  <Text style={styles.formLabel}>Broj gostiju</Text>
+                  <Text style={styles.formInput}>{selectedGuest.guests}</Text>
+
+                  <Text style={styles.formLabel}>Telefon</Text>
+                  <Text style={styles.formInput}>
+                    {selectedGuest.phone || "Nije unet"}
+                  </Text>
+
+                  <Text style={styles.formLabel}>Ukupno</Text>
+                  <Text
+                    style={[
+                      styles.formInput,
+                      { color: "#28a745", fontWeight: "600" },
+                    ]}
+                  >
+                    {selectedGuest.total}€
+                  </Text>
+                </>
+              )}
+
+              <Pressable
+                style={[
+                  styles.saveGuestButton,
+                  { backgroundColor: "#666", marginTop: 16 },
+                ]}
+                onPress={() => setShowGuestDetails(false)}
+              >
+                <Text style={styles.saveGuestText}>Zatvori</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
       </View>
       {(role?.toLowerCase() === "vlasnik" ||
         role?.toLowerCase() === "radnik") &&
