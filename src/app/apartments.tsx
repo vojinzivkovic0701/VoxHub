@@ -497,34 +497,62 @@ export default function Apartments({
     }
 
     try {
+      const payload = {
+        name: aptName,
+        city: extractCity(aptLocation),
+        address: aptLocation,
+        description: aptDescription || "Nema opisa.",
+        images: aptImages,
+        owner_name: ownerName,
+        owner_email: ownerEmail,
+        owner_phone: ownerPhone,
+        max_guests: Number(maxGuests) || 1,
+        amenities, // ovo mora da bude tu
+        price_per_night:
+          editingApartment.for_sale || editingApartment.forSale
+            ? Number(salePrice) || null
+            : null,
+      };
+
+      console.log("Šaljem:", payload);
+      console.log(
+        "URL:",
+        `https://voxhub.onrender.com/apartments/${editingApartment.id}`
+      );
+
       const res = await fetch(
         `https://voxhub.onrender.com/apartments/${editingApartment.id}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: aptName,
-            city: extractCity(aptLocation),
-            address: aptLocation,
-            description: aptDescription || "Nema opisa.",
-            images: aptImages,
-            owner_name: ownerName,
-            owner_email: ownerEmail,
-            owner_phone: ownerPhone,
-            max_guests: Number(maxGuests) || 1,
-            amenities,
-            price_per_night:
-              editingApartment.for_sale || editingApartment.forSale
-                ? Number(salePrice) || null
-                : null,
-          }),
+          body: JSON.stringify(payload),
         }
       );
+
+      const data = await res.json().catch(() => ({}));
+      console.log("Status:", res.status);
+      console.log("Response:", data);
 
       if (res.ok) {
         alert("Izmene sačuvane!");
         setShowEditApartment(false);
-        // Osveži listu
+        setShowDetails(true);
+
+        // Ažuriraj selectedApartment da odmah prikaže nove podatke
+        setSelectedApartment((prev: any) => ({
+          ...prev,
+          name: aptName,
+          location: aptLocation,
+          city: extractCity(aptLocation),
+          description: aptDescription,
+          owner_name: ownerName,
+          owner_email: ownerEmail,
+          owner_phone: ownerPhone,
+          max_guests: Number(maxGuests) || 1,
+          images: aptImages,
+        }));
+
+        // Osveži listu apartmana
         setApartments((prev: any[]) =>
           prev.map((a) =>
             a.id === editingApartment.id
@@ -532,16 +560,25 @@ export default function Apartments({
                   ...a,
                   name: aptName,
                   location: aptLocation,
+                  city: extractCity(aptLocation),
                   description: aptDescription,
+                  owner_name: ownerName,
+                  owner_email: ownerEmail,
+                  owner_phone: ownerPhone,
+                  max_guests: Number(maxGuests) || 1,
+                  images: aptImages,
                 }
               : a
           )
         );
       } else {
-        alert("Greška pri čuvanju");
+        alert(
+          `Greška: ${res.status} - ${data.message || data.error || "Nepoznata greška"}`
+        );
       }
-    } catch (err) {
-      alert("Greška u konekciji");
+    } catch (err: any) {
+      console.error(err);
+      alert("Greška u konekciji: " + err.message);
     }
   };
 
@@ -888,23 +925,32 @@ export default function Apartments({
             }}
             isTurista={isTurista}
             onEdit={(apt) => {
-              setEditingApartment(apt);
-              setShowEditApartment(true);
-              setShowDetails(false);
+              console.log("=== EDIT OTVOREN ===");
+              console.log(apt);
 
-              // Popuni formu
+              // Prvo postavi sve state-ove
               setAptName(apt.name || "");
-              setAptLocation(apt.location || apt.city || "");
+              setAptLocation(apt.address || apt.location || apt.city || "");
               setAptDescription(apt.description || "");
-              setOwnerName(apt.owner_name || apt.ownerName || "");
-              setOwnerEmail(apt.owner_email || apt.ownerEmail || "");
-              setOwnerPhone(apt.owner_phone || apt.ownerPhone || "");
-              setMaxGuests(String(apt.max_guests || apt.maxGuests || ""));
+              setOwnerName(apt.owner_name || "");
+              setOwnerEmail(apt.owner_email || "");
+              setOwnerPhone(apt.owner_phone || "");
+              setMaxGuests(String(apt.max_guests || ""));
               setAmenities(apt.amenities || []);
               setSalePrice(
                 apt.price_per_night ? String(apt.price_per_night) : ""
               );
-              setAptImages(apt.images || []);
+              setAptImages(
+                Array.isArray(apt.images)
+                  ? apt.images.map((img: any) =>
+                      typeof img === "string" ? img : img.image_url
+                    )
+                  : []
+              );
+
+              // Tek onda otvori formu
+              setEditingApartment(apt);
+              setShowEditApartment(true);
             }}
             onRate={(apartmentId, stars) => {
               setApartments((prev: any[]) =>
@@ -1725,6 +1771,45 @@ export default function Apartments({
               keyboardType="numeric"
               placeholder="npr. 4"
             />
+
+            {/* Sadržaji */}
+            <Text style={styles.formLabel}>Sadržaji</Text>
+            <View style={styles.amenitiesContainer}>
+              {[
+                "Kuhinja",
+                "Parking",
+                "Bazen",
+                "Balkon",
+                "WiFi",
+                "Klima",
+                "TV",
+                "Mašina za pranje veša",
+              ].map((item) => (
+                <Pressable
+                  key={item}
+                  style={[
+                    styles.amenityButton,
+                    amenities.includes(item) && styles.amenityButtonSelected,
+                  ]}
+                  onPress={() => {
+                    setAmenities((prev) =>
+                      prev.includes(item)
+                        ? prev.filter((a) => a !== item)
+                        : [...prev, item]
+                    );
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.amenityText,
+                      amenities.includes(item) && styles.amenityTextSelected,
+                    ]}
+                  >
+                    {item}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
 
             {editingApartment.for_sale || editingApartment.forSale ? (
               <>
@@ -3168,5 +3253,29 @@ const styles = StyleSheet.create({
   typeBtnTextActive: {
     color: "#fff",
     fontWeight: "600",
+  },
+  amenitiesContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 16,
+  },
+  amenityButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    backgroundColor: "#f5f5f5",
+  },
+  amenityButtonSelected: {
+    backgroundColor: "#007bff",
+    borderColor: "#007bff",
+  },
+  amenityText: {
+    color: "#333",
+  },
+  amenityTextSelected: {
+    color: "#fff",
   },
 });

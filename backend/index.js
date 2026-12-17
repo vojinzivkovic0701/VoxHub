@@ -424,7 +424,7 @@ app.put("/apartments/:id", async (req, res) => {
         owner_email = COALESCE($6, owner_email),
         owner_phone = COALESCE($7, owner_phone),
         max_guests = COALESCE($8, max_guests),
-        amenities = COALESCE($9, amenities),
+        amenities = $9,
         price_per_night = COALESCE($10, price_per_night)
       WHERE id = $11
       RETURNING *`,
@@ -437,7 +437,7 @@ app.put("/apartments/:id", async (req, res) => {
         owner_email,
         owner_phone,
         max_guests,
-        amenities,
+        amenities || [],
         price_per_night,
         id,
       ]
