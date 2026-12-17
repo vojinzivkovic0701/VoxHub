@@ -471,7 +471,9 @@ app.put("/apartments/:id", async (req, res) => {
 app.patch("/apartments/:id", async (req, res) => {
   const { id } = req.params;
   const { price_rules } = req.body;
-
+  console.log("=== AMENITIES STIGLE ===");
+  console.log(amenities);
+  console.log(typeof amenities);
   try {
     const result = await pool.query(
       `UPDATE apartments 
