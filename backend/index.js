@@ -89,6 +89,11 @@ app.post("/register", async (req, res) => {
       ]
     );
 
+    await pool.query(`INSERT INTO user_roles (user_id, role) VALUES ($1, $2)`, [
+      newUser.rows[0].id,
+      userRole,
+    ]);
+
     const verificationLink = `https://voxhub.onrender.com/verify-email?token=${verificationToken}`;
 
     const mailOptions = {

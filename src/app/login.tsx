@@ -55,10 +55,13 @@ export default function Login() {
       }
 
       if (isLogin) {
+        const primaryRole = data.user.roles?.[0] || "turista";
+
         router.replace({
           pathname: "/main",
           params: {
-            role: data.user.role,
+            role: primaryRole,
+            roles: JSON.stringify(data.user.roles || []),
             name: data.user.name,
             email: data.user.email,
             userId: data.user.id,
@@ -97,7 +100,8 @@ export default function Login() {
       }
 
       // Pitaj za grad (za turistu i vlasnika)
-      if (data.user.role === "turista" || data.user.role === "vlasnik") {
+      const roles = data.user.roles || [];
+      if (roles.includes("turista") || roles.includes("vlasnik")) {
         setPendingUser(data.user);
         setShowCityInput(true);
         setWaitingVerification(false);
@@ -131,10 +135,13 @@ export default function Login() {
   };
 
   const goToMain = (user: any) => {
+    const primaryRole = user.roles?.[0] || user.role || "turista";
+
     router.replace({
       pathname: "/main",
       params: {
-        role: user.role,
+        role: primaryRole,
+        roles: JSON.stringify(user.roles || []),
         name: user.name,
         email: user.email,
         userId: user.id,
