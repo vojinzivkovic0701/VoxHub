@@ -14,6 +14,7 @@ type Props = {
   onBack: () => void;
   isTurista?: boolean;
   onRate?: (apartmentId: number, stars: number) => void;
+  onEdit?: (apartment: any) => void;
 };
 
 export default function ApartmentDetails({
@@ -21,6 +22,7 @@ export default function ApartmentDetails({
   onBack,
   isTurista,
   onRate,
+  onEdit,
 }: Props) {
   if (!apartment) return null;
 
@@ -141,7 +143,14 @@ export default function ApartmentDetails({
         <Text style={styles.value}>{apartment.owner_phone || "-"}</Text>
         <Text style={styles.value}>{apartment.owner_email || "-"}</Text>
       </View>
-
+      {!isTurista && (
+        <Pressable
+          style={styles.editButton}
+          onPress={() => onEdit && onEdit(apartment)}
+        >
+          <Text style={styles.editButtonText}>Izmeni nekretninu</Text>
+        </Pressable>
+      )}
       {/* Ocene - sada na dnu */}
       <View style={[styles.section, styles.ratingSection]}>
         <Text style={styles.label}>Ocena</Text>
@@ -302,5 +311,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 10,
+  },
+  editButton: {
+    backgroundColor: "#007bff",
+    padding: 14,
+    borderRadius: 8,
+    alignItems: "center",
+    marginTop: 30,
+    marginHorizontal: 16,
+  },
+  editButtonText: {
+    color: "white",
+    fontWeight: "bold",
+    fontSize: 16,
   },
 });

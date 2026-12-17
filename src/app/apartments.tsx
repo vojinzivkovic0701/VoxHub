@@ -186,6 +186,8 @@ export default function Apartments({
   const [showEditPrice, setShowEditPrice] = useState(false);
   const [checkInDate, setCheckInDate] = useState("");
   const [checkOutDate, setCheckOutDate] = useState("");
+  const [showEditApartment, setShowEditApartment] = useState(false);
+  const [editingApartment, setEditingApartment] = useState<any>(null);
   const [priceStartDate, setPriceStartDate] = useState("");
   const [priceEndDate, setPriceEndDate] = useState("");
   const [newPrice, setNewPrice] = useState("");
@@ -485,6 +487,61 @@ export default function Apartments({
     } catch (err) {
       console.error(err);
       alert("Greška pri čuvanju");
+    }
+  };
+
+  const updateApartment = async () => {
+    if (!aptName || !aptLocation || !ownerName || !ownerEmail || !ownerPhone) {
+      alert("Popuni sva obavezna polja");
+      return;
+    }
+
+    try {
+      const res = await fetch(
+        `https://voxhub.onrender.com/apartments/${editingApartment.id}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: aptName,
+            city: extractCity(aptLocation),
+            address: aptLocation,
+            description: aptDescription || "Nema opisa.",
+            images: aptImages,
+            owner_name: ownerName,
+            owner_email: ownerEmail,
+            owner_phone: ownerPhone,
+            max_guests: Number(maxGuests) || 1,
+            amenities,
+            price_per_night:
+              editingApartment.for_sale || editingApartment.forSale
+                ? Number(salePrice) || null
+                : null,
+          }),
+        }
+      );
+
+      if (res.ok) {
+        alert("Izmene sačuvane!");
+        setShowEditApartment(false);
+        // Osveži listu
+        setApartments((prev: any[]) =>
+          prev.map((a) =>
+            a.id === editingApartment.id
+              ? {
+                  ...a,
+                  name: aptName,
+                  location: aptLocation,
+                  description: aptDescription,
+                }
+              : a
+          )
+        );
+      } else {
+        alert("Greška pri čuvanju");
+      }
+    } catch (err) {
+      alert("Greška u konekciji");
     }
   };
 
@@ -830,6 +887,25 @@ export default function Apartments({
               setSelectedApartment(null);
             }}
             isTurista={isTurista}
+            onEdit={(apt) => {
+              setEditingApartment(apt);
+              setShowEditApartment(true);
+              setShowDetails(false);
+
+              // Popuni formu
+              setAptName(apt.name || "");
+              setAptLocation(apt.location || apt.city || "");
+              setAptDescription(apt.description || "");
+              setOwnerName(apt.owner_name || apt.ownerName || "");
+              setOwnerEmail(apt.owner_email || apt.ownerEmail || "");
+              setOwnerPhone(apt.owner_phone || apt.ownerPhone || "");
+              setMaxGuests(String(apt.max_guests || apt.maxGuests || ""));
+              setAmenities(apt.amenities || []);
+              setSalePrice(
+                apt.price_per_night ? String(apt.price_per_night) : ""
+              );
+              setAptImages(apt.images || []);
+            }}
             onRate={(apartmentId, stars) => {
               setApartments((prev: any[]) =>
                 prev.map((apt) => {
@@ -1591,6 +1667,117 @@ export default function Apartments({
             )}
           </View>
         )}
+
+        {showEditApartment && editingApartment && !isTurista && (
+          <ScrollView style={{ flex: 1, padding: 16 }}>
+            <View style={styles.formHeader}>
+              <Text style={styles.formTitle}>Izmeni nekretninu</Text>
+              <Pressable onPress={() => setShowEditApartment(false)}>
+                <Text style={styles.closeForm}>✕</Text>
+              </Pressable>
+            </View>
+
+            <Text style={styles.formLabel}>Ime nekretnine *</Text>
+            <TextInput
+              style={styles.formInput}
+              value={aptName}
+              onChangeText={setAptName}
+              placeholder="npr. Apartman Zlatibor"
+            />
+
+            <Text style={styles.formLabel}>Slike</Text>
+            <Pressable style={styles.imageButton} onPress={pickImages}>
+              <Text style={styles.imageButtonText}>+ Dodaj slike</Text>
+            </Pressable>
+            {aptImages.length > 0 && (
+              <ScrollView horizontal style={{ marginTop: 12 }}>
+                {aptImages.map((uri, i) => (
+                  <Image key={i} source={{ uri }} style={styles.previewImage} />
+                ))}
+              </ScrollView>
+            )}
+
+            <Text style={styles.formLabel}>Lokacija (grad) *</Text>
+            <TextInput
+              style={styles.formInput}
+              value={aptLocation}
+              onChangeText={setAptLocation}
+              placeholder="npr. Zlatibor"
+            />
+
+            <Text style={styles.formLabel}>Opis</Text>
+            <TextInput
+              style={[
+                styles.formInput,
+                { height: 100, textAlignVertical: "top" },
+              ]}
+              value={aptDescription}
+              onChangeText={setAptDescription}
+              placeholder="Opis..."
+              multiline
+            />
+
+            <Text style={styles.formLabel}>Maksimalan broj gostiju</Text>
+            <TextInput
+              style={styles.formInput}
+              value={maxGuests}
+              onChangeText={setMaxGuests}
+              keyboardType="numeric"
+              placeholder="npr. 4"
+            />
+
+            {editingApartment.for_sale || editingApartment.forSale ? (
+              <>
+                <Text style={styles.formLabel}>Ukupna cena (€) *</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={salePrice}
+                  onChangeText={setSalePrice}
+                  keyboardType="numeric"
+                  placeholder="npr. 85000"
+                />
+              </>
+            ) : null}
+
+            <Text style={styles.formLabel}>Ime i prezime vlasnika *</Text>
+            <TextInput
+              style={styles.formInput}
+              value={ownerName}
+              onChangeText={setOwnerName}
+            />
+
+            <Text style={styles.formLabel}>Email vlasnika *</Text>
+            <TextInput
+              style={styles.formInput}
+              value={ownerEmail}
+              onChangeText={setOwnerEmail}
+              keyboardType="email-address"
+            />
+
+            <Text style={styles.formLabel}>Telefon vlasnika *</Text>
+            <TextInput
+              style={styles.formInput}
+              value={ownerPhone}
+              onChangeText={setOwnerPhone}
+              keyboardType="phone-pad"
+            />
+
+            <Pressable style={styles.saveGuestButton} onPress={updateApartment}>
+              <Text style={styles.saveGuestText}>Sačuvaj izmene</Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.saveGuestButton,
+                { backgroundColor: "#666", marginTop: 8 },
+              ]}
+              onPress={() => setShowEditApartment(false)}
+            >
+              <Text style={styles.saveGuestText}>Odustani</Text>
+            </Pressable>
+          </ScrollView>
+        )}
+
         <Modal visible={showDatePicker} transparent animationType="fade">
           <View style={[styles.modalOverlay, { zIndex: 9999 }]}>
             <View style={styles.miniCalendarModal}>
@@ -1984,6 +2171,7 @@ export default function Apartments({
         role?.toLowerCase() === "radnik") &&
         Platform.OS === "web" &&
         !showAddApartment &&
+        !showEditApartment &&
         !showDetails && (
           <View style={[styles.rightSidebar, { paddingTop: insets.top + 10 }]}>
             <View>
@@ -2092,11 +2280,15 @@ export default function Apartments({
           </View>
         )}
       {/* Mapa dugme */}
-      {!showAddApartment && !showDetails && !showCalendar && !showMap && (
-        <Pressable style={styles.mapFab} onPress={() => setShowMap(true)}>
-          <Text style={{ fontSize: 28 }}>🗺️</Text>
-        </Pressable>
-      )}
+      {!showAddApartment &&
+        !showEditApartment &&
+        !showDetails &&
+        !showCalendar &&
+        !showMap && (
+          <Pressable style={styles.mapFab} onPress={() => setShowMap(true)}>
+            <Text style={{ fontSize: 28 }}>🗺️</Text>
+          </Pressable>
+        )}
 
       {showMap && (
         <View style={styles.mapOverlay}>

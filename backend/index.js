@@ -89,7 +89,6 @@ app.post("/register", async (req, res) => {
       ]
     );
 
-    // Pošalji verifikacioni mejl
     const verificationLink = `https://voxhub.onrender.com/verify-email?token=${verificationToken}`;
 
     const mailOptions = {
@@ -394,6 +393,77 @@ app.delete("/apartments/:id", async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Greška pri brisanju" });
+  }
+});
+
+// PUT - IZMENA NEKRETNINE
+app.put("/apartments/:id", async (req, res) => {
+  const { id } = req.params;
+  const {
+    name,
+    city,
+    address,
+    description,
+    images,
+    owner_name,
+    owner_email,
+    owner_phone,
+    max_guests,
+    amenities,
+    price_per_night,
+  } = req.body;
+
+  try {
+    const result = await pool.query(
+      `UPDATE apartments SET
+        name = COALESCE($1, name),
+        city = COALESCE($2, city),
+        address = COALESCE($3, address),
+        description = COALESCE($4, description),
+        owner_name = COALESCE($5, owner_name),
+        owner_email = COALESCE($6, owner_email),
+        owner_phone = COALESCE($7, owner_phone),
+        max_guests = COALESCE($8, max_guests),
+        amenities = COALESCE($9, amenities),
+        price_per_night = COALESCE($10, price_per_night)
+      WHERE id = $11
+      RETURNING *`,
+      [
+        name,
+        city,
+        address,
+        description,
+        owner_name,
+        owner_email,
+        owner_phone,
+        max_guests,
+        amenities,
+        price_per_night,
+        id,
+      ]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Nekretnina nije pronađena" });
+    }
+
+    // Ažuriraj slike ako su poslate
+    if (images && Array.isArray(images)) {
+      await pool.query("DELETE FROM apartment_images WHERE apartment_id = $1", [
+        id,
+      ]);
+      for (const imageUrl of images) {
+        await pool.query(
+          `INSERT INTO apartment_images (apartment_id, image_url) VALUES ($1, $2)`,
+          [id, imageUrl]
+        );
+      }
+    }
+
+    res.json({ ...result.rows[0], images: images || [] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
   }
 });
 
