@@ -413,6 +413,9 @@ app.put("/apartments/:id", async (req, res) => {
     price_per_night,
   } = req.body;
 
+  console.log("=== AMENITIES STIGLE ===");
+  console.log(amenities);
+
   try {
     const result = await pool.query(
       `UPDATE apartments SET
@@ -424,7 +427,7 @@ app.put("/apartments/:id", async (req, res) => {
         owner_email = COALESCE($6, owner_email),
         owner_phone = COALESCE($7, owner_phone),
         max_guests = COALESCE($8, max_guests),
-        amenities = $9,
+        amenities = $9::text[],
         price_per_night = COALESCE($10, price_per_night)
       WHERE id = $11
       RETURNING *`,
@@ -471,9 +474,7 @@ app.put("/apartments/:id", async (req, res) => {
 app.patch("/apartments/:id", async (req, res) => {
   const { id } = req.params;
   const { price_rules } = req.body;
-  console.log("=== AMENITIES STIGLE ===");
-  console.log(amenities);
-  console.log(typeof amenities);
+
   try {
     const result = await pool.query(
       `UPDATE apartments 
