@@ -6,10 +6,36 @@ const nodemailer = require("nodemailer");
 const crypto = require("crypto");
 require("dotenv").config();
 const { Pool } = require("pg");
+const { Server } = require("socket.io");
+const http = require("http");
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: "*",
+  },
+});
+
+io.on("connection", (socket) => {
+  console.log("Korisnik se povezao:", socket.id);
+
+  socket.on("join-chat", (chatId) => {
+    socket.join(chatId);
+    console.log(`Pridružen chat-u: ${chatId}`);
+  });
+
+  socket.on("send-message", (data) => {
+    io.to(data.chatId).emit("new-message", data);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("Korisnik se odjavio");
+  });
+});
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -722,7 +748,12 @@ app.post("/chats/:id/messages", async (req, res) => {
       [id, senderId, text.trim()]
     );
 
-    res.json(result.rows[0]);
+    const message = result.rows[0];
+
+    // Emituj poruku svima u chatu
+    io.to(id).emit("new-message", message);
+
+    res.json(message);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Greška pri slanju poruke" });
@@ -730,6 +761,6 @@ app.post("/chats/:id/messages", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, "0.0.0.0", () => {
+server.listen(PORT, () => {
   console.log(`Server radi na portu ${PORT}`);
 });

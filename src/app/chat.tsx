@@ -11,8 +11,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { io } from "socket.io-client";
 
 const API = "https://voxhub.onrender.com";
+const socket = io(API);
 
 type ChatRoom = {
   id: string;
@@ -63,7 +65,7 @@ export default function Chat() {
     loadChats();
   }, [userId]);
 
-  // Učitaj poruke kad se otvori chat
+  // Učitaj poruke + Socket.io kad se otvori chat
   useEffect(() => {
     if (!selectedRoom) return;
 
@@ -78,6 +80,20 @@ export default function Chat() {
     };
 
     loadMessages();
+
+    // Pridruži se sobi
+    socket.emit("join-chat", selectedRoom.id);
+
+    // Slušaj nove poruke
+    const handleNewMessage = (message: Message) => {
+      setMessages((prev) => [...prev, message]);
+    };
+
+    socket.on("new-message", handleNewMessage);
+
+    return () => {
+      socket.off("new-message", handleNewMessage);
+    };
   }, [selectedRoom]);
 
   const sendMessage = async () => {
@@ -94,8 +110,8 @@ export default function Chat() {
       });
 
       const msg = await res.json();
-      setMessages((prev) => [...prev, msg]);
       setNewMessage("");
+      // Poruka će stići preko socket-a, pa je ne dodajemo ovde
     } catch (err) {
       console.error(err);
     }
@@ -158,6 +174,12 @@ export default function Chat() {
             onChangeText={setNewMessage}
             placeholder="Napiši poruku..."
             multiline
+            onKeyPress={(e: any) => {
+              if (e.nativeEvent.key === "Enter" && !e.nativeEvent.shiftKey) {
+                e.preventDefault?.();
+                sendMessage();
+              }
+            }}
           />
           <Pressable style={styles.sendBtn} onPress={sendMessage}>
             <Text style={styles.sendText}>Pošalji</Text>
