@@ -46,6 +46,34 @@ export default function Main() {
   const userName = (Array.isArray(name) ? name[0] : name) || "Korisnik";
   const role = (roleParam as string) || "vlasnik";
   const isTurista = role?.toLowerCase() === "turista";
+  const openPrivateChatWithOwner = async () => {
+    if (!userId || !selectedApartment?.owner_id) {
+      Alert.alert("Greška", "Nije moguće otvoriti chat");
+      return;
+    }
+
+    try {
+      const res = await fetch("https://voxhub.onrender.com/chats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "private",
+          userId: userId,
+          otherUserId: selectedApartment.owner_id,
+        }),
+      });
+
+      const chat = await res.json();
+
+      // Prebaci na Chat sekciju i otvori taj chat
+      setActiveSection("chat");
+      // Ovde možeš da proslediš chat id ako želiš da se odmah otvori
+      // Za sada samo prebacuje na Chatovi
+    } catch (err) {
+      console.error(err);
+      Alert.alert("Greška", "Nije moguće otvoriti chat");
+    }
+  };
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selectedWorker, setSelectedWorker] = useState<any>(null);
   const userId = Array.isArray(userIdParam) ? userIdParam[0] : userIdParam;
@@ -1051,14 +1079,37 @@ export default function Main() {
               <View style={styles.mapPlaceholder}>
                 <Text style={{ color: "#888" }}>Mapa</Text>
               </View>
-              <Text style={styles.detailsDesc}>{selectedApartment.desc}</Text>
-              <Text style={styles.detailsPrice}>Cena: 50€ / noć</Text>
+              <Text style={styles.detailsDesc}>
+                {selectedApartment.description}
+              </Text>
+              <Text style={styles.detailsPrice}>
+                Cena: {selectedApartment.price_per_night || 50}€ / noć
+              </Text>
+
               <Text style={styles.detailsContact}>
-                Kontakt: +381 60 123 4567
+                Kontakt: {selectedApartment.owner_phone || "Nije unet"}
               </Text>
               <Text style={styles.detailsContact}>
-                Email: vlasnik@email.com
+                Email: {selectedApartment.owner_email || "Nije unet"}
               </Text>
+
+              {/* Dugme za chat */}
+              <Pressable
+                style={{
+                  backgroundColor: "#007AFF",
+                  paddingVertical: 14,
+                  borderRadius: 10,
+                  alignItems: "center",
+                  marginTop: 20,
+                }}
+                onPress={openPrivateChatWithOwner}
+              >
+                <Text
+                  style={{ color: "#fff", fontWeight: "600", fontSize: 16 }}
+                >
+                  Pošalji poruku vlasniku
+                </Text>
+              </Pressable>
             </View>
           )}
           {showRateModal && ratingWorker && (

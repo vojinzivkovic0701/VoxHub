@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,80 +12,98 @@ import {
   View,
 } from "react-native";
 
+const API = "https://voxhub.onrender.com";
+
 type ChatRoom = {
   id: string;
-  name: string;
-  lastMessage: string;
-  unread: number;
+  name: string | null;
+  type: string;
+  city: string | null;
+  last_message: string | null;
+  unread_count: number;
+  display_name: string;
 };
 
 type Message = {
   id: string;
   text: string;
-  sender: string;
-  time: string;
-  isMine: boolean;
+  sender_name: string;
+  created_at: string;
+  sender_id: string;
 };
 
 export default function Chat() {
-  const [rooms, setRooms] = useState<ChatRoom[]>([
-    {
-      id: "1",
-      name: "Zlatibor - Vlasnici",
-      lastMessage: "Da li je neko slobodan ovog vikenda?",
-      unread: 2,
-    },
-    {
-      id: "2",
-      name: "Kopaonik - Vlasnici",
-      lastMessage: "Pozdrav svima!",
-      unread: 0,
-    },
-    {
-      id: "3",
-      name: "Opšti chat",
-      lastMessage: "Ko ide na seminar?",
-      unread: 1,
-    },
-  ]);
+  const { userId } = useLocalSearchParams();
+  const [rooms, setRooms] = useState<ChatRoom[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"private" | "group">("group");
 
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
-  const [activeTab, setActiveTab] = useState<"private" | "group">("group");
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "m1",
-      text: "Pozdrav svima!",
-      sender: "Marko",
-      time: "10:30",
-      isMine: false,
-    },
-    {
-      id: "m2",
-      text: "Zdravo! Da li je neko slobodan?",
-      sender: "Ja",
-      time: "10:32",
-      isMine: true,
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
 
-  const sendMessage = () => {
-    if (!newMessage.trim()) return;
+  // Učitaj chatove
+  useEffect(() => {
+    if (!userId) return;
 
-    const msg: Message = {
-      id: Date.now().toString(),
-      text: newMessage,
-      sender: "Ja",
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      isMine: true,
+    const loadChats = async () => {
+      try {
+        console.log("userId:", userId);
+        const res = await fetch(`${API}/my-chats?userId=${userId}`);
+        const data = await res.json();
+        console.log("Chatovi sa servera:", data);
+        setRooms(data);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
     };
 
-    setMessages((prev) => [...prev, msg]);
-    setNewMessage("");
+    loadChats();
+  }, [userId]);
+
+  // Učitaj poruke kad se otvori chat
+  useEffect(() => {
+    if (!selectedRoom) return;
+
+    const loadMessages = async () => {
+      try {
+        const res = await fetch(`${API}/chats/${selectedRoom.id}/messages`);
+        const data = await res.json();
+        setMessages(data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
+    loadMessages();
+  }, [selectedRoom]);
+
+  const sendMessage = async () => {
+    if (!newMessage.trim() || !selectedRoom || !userId) return;
+
+    try {
+      const res = await fetch(`${API}/chats/${selectedRoom.id}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          senderId: userId,
+          text: newMessage,
+        }),
+      });
+
+      const msg = await res.json();
+      setMessages((prev) => [...prev, msg]);
+      setNewMessage("");
+    } catch (err) {
+      console.error(err);
+    }
   };
+
+  const filteredRooms = rooms.filter((room) =>
+    activeTab === "private" ? room.type === "private" : room.type === "group"
+  );
 
   if (selectedRoom) {
     return (
@@ -91,7 +111,6 @@ export default function Chat() {
         style={styles.container}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {/* Header */}
         <View style={styles.chatHeader}>
           <Pressable
             onPress={() => setSelectedRoom(null)}
@@ -99,10 +118,11 @@ export default function Chat() {
           >
             <Text style={styles.backText}>←</Text>
           </Pressable>
-          <Text style={styles.chatTitle}>{selectedRoom.name}</Text>
+          <Text style={styles.chatTitle}>
+            {selectedRoom.display_name || selectedRoom.name}
+          </Text>
         </View>
 
-        {/* Poruke */}
         <ScrollView
           style={styles.messages}
           contentContainerStyle={{ padding: 16 }}
@@ -112,19 +132,25 @@ export default function Chat() {
               key={msg.id}
               style={[
                 styles.messageBubble,
-                msg.isMine ? styles.myMessage : styles.otherMessage,
+                msg.sender_id === userId
+                  ? styles.myMessage
+                  : styles.otherMessage,
               ]}
             >
-              {!msg.isMine && <Text style={styles.sender}>{msg.sender}</Text>}
-              <Text style={msg.isMine ? styles.myText : styles.otherText}>
+              {msg.sender_id !== userId && (
+                <Text style={styles.sender}>{msg.sender_name}</Text>
+              )}
+              <Text
+                style={
+                  msg.sender_id === userId ? styles.myText : styles.otherText
+                }
+              >
                 {msg.text}
               </Text>
-              <Text style={styles.time}>{msg.time}</Text>
             </View>
           ))}
         </ScrollView>
 
-        {/* Input */}
         <View style={styles.inputContainer}>
           <TextInput
             style={styles.input}
@@ -141,13 +167,12 @@ export default function Chat() {
     );
   }
 
-  // Lista chatova
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Chatovi</Text>
       <Text style={styles.sub}>Grupe i privatne poruke</Text>
 
-      {/* Taba Privatni / Grupni */}
+      {/* Taba */}
       <View style={styles.tabContainer}>
         <Pressable
           style={[styles.tab, activeTab === "private" && styles.activeTab]}
@@ -177,41 +202,47 @@ export default function Chat() {
         </Pressable>
       </View>
 
-      <ScrollView>
-        {rooms
-          .filter((room) =>
-            activeTab === "private"
-              ? room.name.includes("Privatni") // privremeno, kasnije ćemo po type
-              : !room.name.includes("Privatni")
-          )
-          .map((room) => (
-            <Pressable
-              key={room.id}
-              style={styles.roomCard}
-              onPress={() => setSelectedRoom(room)}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.roomName}>{room.name}</Text>
-                <Text style={styles.lastMessage} numberOfLines={1}>
-                  {room.lastMessage}
-                </Text>
-              </View>
-              {room.unread > 0 && (
-                <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadText}>{room.unread}</Text>
+      {loading ? (
+        <ActivityIndicator size="large" style={{ marginTop: 40 }} />
+      ) : (
+        <ScrollView>
+          {filteredRooms.length === 0 ? (
+            <Text style={{ textAlign: "center", marginTop: 40, color: "#888" }}>
+              Nema chatova
+            </Text>
+          ) : (
+            filteredRooms.map((room) => (
+              <Pressable
+                key={room.id}
+                style={styles.roomCard}
+                onPress={() => setSelectedRoom(room)}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.roomName}>
+                    {room.display_name || room.name}
+                  </Text>
+                  <Text style={styles.lastMessage} numberOfLines={1}>
+                    {room.last_message || "Nema poruka"}
+                  </Text>
                 </View>
-              )}
-            </Pressable>
-          ))}
+                {room.unread_count > 0 && (
+                  <View style={styles.unreadBadge}>
+                    <Text style={styles.unreadText}>{room.unread_count}</Text>
+                  </View>
+                )}
+              </Pressable>
+            ))
+          )}
 
-        <Pressable style={styles.joinBtn}>
-          <Text style={styles.joinText}>
-            {activeTab === "private"
-              ? "+ Novi privatni chat"
-              : "+ Pridruži se drugom chatu"}
-          </Text>
-        </Pressable>
-      </ScrollView>
+          <Pressable style={styles.joinBtn}>
+            <Text style={styles.joinText}>
+              {activeTab === "private"
+                ? "+ Novi privatni chat"
+                : "+ Pridruži se drugom chatu"}
+            </Text>
+          </Pressable>
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -231,6 +262,30 @@ const styles = StyleSheet.create({
     color: "#666",
     paddingHorizontal: 16,
     marginBottom: 8,
+  },
+  tabContainer: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    marginBottom: 8,
+    backgroundColor: "#f0f0f0",
+    borderRadius: 10,
+    padding: 4,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: "center",
+    borderRadius: 8,
+  },
+  activeTab: {
+    backgroundColor: "#007bff",
+  },
+  tabText: {
+    fontWeight: "600",
+    color: "#555",
+  },
+  activeTabText: {
+    color: "#fff",
   },
   roomCard: {
     flexDirection: "row",
@@ -320,12 +375,6 @@ const styles = StyleSheet.create({
     color: "#000",
     fontSize: 15,
   },
-  time: {
-    fontSize: 11,
-    color: "#aaa",
-    marginTop: 4,
-    textAlign: "right",
-  },
   inputContainer: {
     flexDirection: "row",
     padding: 12,
@@ -352,29 +401,5 @@ const styles = StyleSheet.create({
   sendText: {
     color: "#fff",
     fontWeight: "600",
-  },
-  tabContainer: {
-    flexDirection: "row",
-    marginHorizontal: 16,
-    marginBottom: 8,
-    backgroundColor: "#f0f0f0",
-    borderRadius: 10,
-    padding: 4,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: "center",
-    borderRadius: 8,
-  },
-  activeTab: {
-    backgroundColor: "#007bff",
-  },
-  tabText: {
-    fontWeight: "600",
-    color: "#555",
-  },
-  activeTabText: {
-    color: "#fff",
   },
 });

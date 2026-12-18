@@ -15,6 +15,8 @@ type Props = {
   isTurista?: boolean;
   onRate?: (apartmentId: number, stars: number) => void;
   onEdit?: (apartment: any) => void;
+  userId?: string | number | null;
+  onOpenChat?: () => void;
 };
 
 export default function ApartmentDetails({
@@ -23,6 +25,7 @@ export default function ApartmentDetails({
   isTurista,
   onRate,
   onEdit,
+  userId,
 }: Props) {
   if (!apartment) return null;
 
@@ -143,6 +146,46 @@ export default function ApartmentDetails({
         <Text style={styles.value}>{apartment.owner_phone || "-"}</Text>
         <Text style={styles.value}>{apartment.owner_email || "-"}</Text>
       </View>
+      {isTurista && (
+        <Pressable
+          style={{
+            backgroundColor: "#007AFF",
+            paddingVertical: 10,
+            paddingHorizontal: 20,
+            borderRadius: 8,
+            alignSelf: "flex-start",
+            marginHorizontal: 16,
+            marginBottom: 20,
+          }}
+          onPress={async () => {
+            if (!userId || !apartment.owner_id) {
+              alert("Nije moguće otvoriti chat");
+              return;
+            }
+
+            try {
+              const res = await fetch("https://voxhub.onrender.com/chats", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  type: "private",
+                  userId: userId,
+                  otherUserId: apartment.owner_id,
+                }),
+              });
+
+              const chat = await res.json();
+              alert("Chat otvoren");
+            } catch (err) {
+              alert("Greška pri otvaranju chata");
+            }
+          }}
+        >
+          <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>
+            Pošalji poruku
+          </Text>
+        </Pressable>
+      )}
       {!isTurista && (
         <Pressable
           style={styles.editButton}

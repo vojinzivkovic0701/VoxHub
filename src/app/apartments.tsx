@@ -1012,6 +1012,7 @@ export default function Apartments({
               setSelectedApartment(null);
             }}
             isTurista={isTurista}
+            userId={userId}
             onEdit={(apt) => {
               console.log("=== EDIT OTVOREN ===");
               console.log(apt);
