@@ -48,6 +48,7 @@ export default function Chat() {
   ]);
 
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
+  const [activeTab, setActiveTab] = useState<"private" | "group">("group");
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "m1",
@@ -146,29 +147,69 @@ export default function Chat() {
       <Text style={styles.header}>Chatovi</Text>
       <Text style={styles.sub}>Grupe i privatne poruke</Text>
 
-      <ScrollView>
-        {rooms.map((room) => (
-          <Pressable
-            key={room.id}
-            style={styles.roomCard}
-            onPress={() => setSelectedRoom(room)}
+      {/* Taba Privatni / Grupni */}
+      <View style={styles.tabContainer}>
+        <Pressable
+          style={[styles.tab, activeTab === "private" && styles.activeTab]}
+          onPress={() => setActiveTab("private")}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "private" && styles.activeTabText,
+            ]}
           >
-            <View style={{ flex: 1 }}>
-              <Text style={styles.roomName}>{room.name}</Text>
-              <Text style={styles.lastMessage} numberOfLines={1}>
-                {room.lastMessage}
-              </Text>
-            </View>
-            {room.unread > 0 && (
-              <View style={styles.unreadBadge}>
-                <Text style={styles.unreadText}>{room.unread}</Text>
+            Privatni
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.tab, activeTab === "group" && styles.activeTab]}
+          onPress={() => setActiveTab("group")}
+        >
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === "group" && styles.activeTabText,
+            ]}
+          >
+            Grupni
+          </Text>
+        </Pressable>
+      </View>
+
+      <ScrollView>
+        {rooms
+          .filter((room) =>
+            activeTab === "private"
+              ? room.name.includes("Privatni") // privremeno, kasnije ćemo po type
+              : !room.name.includes("Privatni")
+          )
+          .map((room) => (
+            <Pressable
+              key={room.id}
+              style={styles.roomCard}
+              onPress={() => setSelectedRoom(room)}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.roomName}>{room.name}</Text>
+                <Text style={styles.lastMessage} numberOfLines={1}>
+                  {room.lastMessage}
+                </Text>
               </View>
-            )}
-          </Pressable>
-        ))}
+              {room.unread > 0 && (
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadText}>{room.unread}</Text>
+                </View>
+              )}
+            </Pressable>
+          ))}
 
         <Pressable style={styles.joinBtn}>
-          <Text style={styles.joinText}>+ Pridruži se drugom chatu</Text>
+          <Text style={styles.joinText}>
+            {activeTab === "private"
+              ? "+ Novi privatni chat"
+              : "+ Pridruži se drugom chatu"}
+          </Text>
         </Pressable>
       </ScrollView>
     </View>
@@ -311,5 +352,29 @@ const styles = StyleSheet.create({
   sendText: {
     color: "#fff",
     fontWeight: "600",
+  },
+  tabContainer: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    marginBottom: 8,
+    backgroundColor: "#f0f0f0",
+    borderRadius: 10,
+    padding: 4,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: "center",
+    borderRadius: 8,
+  },
+  activeTab: {
+    backgroundColor: "#007bff",
+  },
+  tabText: {
+    fontWeight: "600",
+    color: "#555",
+  },
+  activeTabText: {
+    color: "#fff",
   },
 });

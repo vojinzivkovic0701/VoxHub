@@ -542,6 +542,189 @@ app.post("/bookings", async (req, res) => {
   }
 });
 
+// ==================== CHATOVI ====================
+
+// Dohvati sve chatove u kojima je korisnik
+app.get("/my-chats", async (req, res) => {
+  const { userId } = req.query;
+
+  if (!userId) {
+    return res.status(400).json({ error: "userId je obavezan" });
+  }
+
+  try {
+    const result = await pool.query(
+      `
+      SELECT 
+        c.id,
+        c.name,
+        c.type,
+        c.city,
+        c.created_at,
+        (
+          SELECT text 
+          FROM messages 
+          WHERE chat_id = c.id 
+          ORDER BY created_at DESC 
+          LIMIT 1
+        ) AS last_message,
+        (
+          SELECT created_at 
+          FROM messages 
+          WHERE chat_id = c.id 
+          ORDER BY created_at DESC 
+          LIMIT 1
+        ) AS last_message_at,
+        (
+          SELECT COUNT(*)::int
+          FROM messages m
+          WHERE m.chat_id = c.id 
+            AND m.sender_id != $1
+        ) AS unread_count,
+        CASE 
+          WHEN c.type = 'private' THEN (
+            SELECT u.name 
+            FROM chat_members cm2
+            JOIN users u ON u.id = cm2.user_id
+            WHERE cm2.chat_id = c.id AND cm2.user_id != $1
+            LIMIT 1
+          )
+          ELSE c.name
+        END AS display_name
+      FROM chats c
+      JOIN chat_members cm ON cm.chat_id = c.id
+      WHERE cm.user_id = $1
+      ORDER BY last_message_at DESC NULLS LAST, c.created_at DESC
+      `,
+      [userId]
+    );
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri dohvatanju chatova" });
+  }
+});
+
+// Kreiraj novi chat
+app.post("/chats", async (req, res) => {
+  const { name, type, city, userId, otherUserId } = req.body;
+
+  if (!userId || !type) {
+    return res.status(400).json({ error: "userId i type su obavezni" });
+  }
+
+  try {
+    // Privatni chat – proveri da li već postoji
+    if (type === "private" && otherUserId) {
+      const existing = await pool.query(
+        `
+        SELECT c.id
+        FROM chats c
+        WHERE c.type = 'private'
+          AND EXISTS (
+            SELECT 1 FROM chat_members WHERE chat_id = c.id AND user_id = $1
+          )
+          AND EXISTS (
+            SELECT 1 FROM chat_members WHERE chat_id = c.id AND user_id = $2
+          )
+        LIMIT 1
+        `,
+        [userId, otherUserId]
+      );
+
+      if (existing.rows.length > 0) {
+        return res.json({
+          id: existing.rows[0].id,
+          alreadyExists: true,
+        });
+      }
+    }
+
+    const newChat = await pool.query(
+      `INSERT INTO chats (name, type, city) 
+       VALUES ($1, $2, $3) 
+       RETURNING *`,
+      [name || null, type, city || null]
+    );
+
+    const chatId = newChat.rows[0].id;
+
+    // Dodaj kreatora
+    await pool.query(
+      `INSERT INTO chat_members (chat_id, user_id) VALUES ($1, $2)`,
+      [chatId, userId]
+    );
+
+    // Dodaj drugog korisnika ako je privatni
+    if (type === "private" && otherUserId) {
+      await pool.query(
+        `INSERT INTO chat_members (chat_id, user_id) VALUES ($1, $2)`,
+        [chatId, otherUserId]
+      );
+    }
+
+    res.json(newChat.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri kreiranju chata" });
+  }
+});
+
+// Poruke jednog chata
+app.get("/chats/:id/messages", async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const result = await pool.query(
+      `
+      SELECT 
+        m.id,
+        m.text,
+        m.created_at,
+        m.sender_id,
+        u.name AS sender_name
+      FROM messages m
+      JOIN users u ON u.id = m.sender_id
+      WHERE m.chat_id = $1
+      ORDER BY m.created_at ASC
+      `,
+      [id]
+    );
+
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri dohvatanju poruka" });
+  }
+});
+
+// Pošalji poruku
+app.post("/chats/:id/messages", async (req, res) => {
+  const { id } = req.params;
+  const { senderId, text } = req.body;
+
+  if (!senderId || !text?.trim()) {
+    return res.status(400).json({ error: "senderId i text su obavezni" });
+  }
+
+  try {
+    const result = await pool.query(
+      `
+      INSERT INTO messages (chat_id, sender_id, text)
+      VALUES ($1, $2, $3)
+      RETURNING *
+      `,
+      [id, senderId, text.trim()]
+    );
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri slanju poruke" });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server radi na portu ${PORT}`);

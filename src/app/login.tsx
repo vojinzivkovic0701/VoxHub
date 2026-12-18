@@ -55,13 +55,19 @@ export default function Login() {
       }
 
       if (isLogin) {
-        const primaryRole = data.user.roles?.[0] || "turista";
+        const roles: string[] = data.user.roles || [];
+        const selectedRole = (role as string)?.toLowerCase() || "turista";
+
+        // Ako korisnik nema izabranu ulogu, koristi prvu iz baze
+        const finalRole = roles.includes(selectedRole)
+          ? selectedRole
+          : roles[0] || selectedRole;
 
         router.replace({
           pathname: "/main",
           params: {
-            role: primaryRole,
-            roles: JSON.stringify(data.user.roles || []),
+            role: finalRole,
+            roles: JSON.stringify(roles),
             name: data.user.name,
             email: data.user.email,
             userId: data.user.id,
@@ -99,8 +105,7 @@ export default function Login() {
         return;
       }
 
-      // Pitaj za grad (za turistu i vlasnika)
-      const roles = data.user.roles || [];
+      const roles: string[] = data.user.roles || [];
       if (roles.includes("turista") || roles.includes("vlasnik")) {
         setPendingUser(data.user);
         setShowCityInput(true);
@@ -135,13 +140,17 @@ export default function Login() {
   };
 
   const goToMain = (user: any) => {
-    const primaryRole = user.roles?.[0] || user.role || "turista";
+    const roles: string[] = user.roles || [];
+    const selectedRole = (role as string)?.toLowerCase() || "turista";
+    const finalRole = roles.includes(selectedRole)
+      ? selectedRole
+      : roles[0] || selectedRole;
 
     router.replace({
       pathname: "/main",
       params: {
-        role: primaryRole,
-        roles: JSON.stringify(user.roles || []),
+        role: finalRole,
+        roles: JSON.stringify(roles),
         name: user.name,
         email: user.email,
         userId: user.id,
