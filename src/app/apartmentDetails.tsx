@@ -163,6 +163,12 @@ export default function ApartmentDetails({
               return;
             }
 
+            console.log("Šaljem:", {
+              type: "private",
+              userId: userId,
+              otherUserId: apartment.owner_id,
+            });
+
             try {
               const res = await fetch("https://voxhub.onrender.com/chats", {
                 method: "POST",
@@ -174,9 +180,11 @@ export default function ApartmentDetails({
                 }),
               });
 
-              const chat = await res.json();
+              const data = await res.json();
+              console.log("Odgovor servera:", data);
               alert("Chat otvoren");
             } catch (err) {
+              console.error(err);
               alert("Greška pri otvaranju chata");
             }
           }}

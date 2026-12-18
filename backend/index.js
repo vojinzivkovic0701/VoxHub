@@ -645,7 +645,11 @@ app.post("/chats", async (req, res) => {
       `INSERT INTO chats (name, type, city) 
        VALUES ($1, $2, $3) 
        RETURNING *`,
-      [name || null, type, city || null]
+      [
+        name || (type === "private" ? "Privatni chat" : "Grupni chat"),
+        type,
+        city || null,
+      ]
     );
 
     const chatId = newChat.rows[0].id;
