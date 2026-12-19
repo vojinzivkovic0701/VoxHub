@@ -233,27 +233,42 @@ export default function Chat() {
               Nema chatova
             </Text>
           ) : (
-            filteredRooms.map((room) => (
-              <Pressable
-                key={room.id}
-                style={styles.roomCard}
-                onPress={() => setSelectedRoom(room)}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.roomName}>
-                    {room.display_name || room.name}
-                  </Text>
-                  <Text style={styles.lastMessage} numberOfLines={1}>
-                    {room.last_message || "Nema poruka"}
-                  </Text>
-                </View>
-                {room.unread_count > 0 && (
-                  <View style={styles.unreadBadge}>
-                    <Text style={styles.unreadText}>{room.unread_count}</Text>
+            filteredRooms.map((room) => {
+              const unread = room.unread_count || 0;
+
+              let subText = room.last_message || "Nema poruka";
+              if (unread >= 2) {
+                subText = "2+ poruke";
+              }
+
+              return (
+                <Pressable
+                  key={room.id}
+                  style={styles.roomCard}
+                  onPress={() => {
+                    setSelectedRoom(room);
+                    // Odmah skloni badge lokalno
+                    setRooms((prev) =>
+                      prev.map((r) =>
+                        r.id === room.id ? { ...r, unread_count: 0 } : r
+                      )
+                    );
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.roomName}>
+                      {room.display_name || room.name}
+                    </Text>
+                    <Text style={styles.lastMessage} numberOfLines={1}>
+                      {unread === 0 ? subText : subText}
+                    </Text>
                   </View>
-                )}
-              </Pressable>
-            ))
+
+                  {/* Samo crvena tačka ako ima nepročitanih */}
+                  {unread > 0 && <View style={styles.unreadDot} />}
+                </Pressable>
+              );
+            })
           )}
 
           <Pressable style={styles.joinBtn}>
@@ -423,5 +438,12 @@ const styles = StyleSheet.create({
   sendText: {
     color: "#fff",
     fontWeight: "600",
+  },
+  unreadDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "#e91e63",
+    marginLeft: 10,
   },
 });

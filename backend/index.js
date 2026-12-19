@@ -606,6 +606,7 @@ app.get("/my-chats", async (req, res) => {
           FROM messages m
           WHERE m.chat_id = c.id 
             AND m.sender_id != $1
+            AND (cm.last_read_at IS NULL OR m.created_at > cm.last_read_at)
         ) AS unread_count,
         CASE 
           WHEN c.type = 'private' THEN (
@@ -775,6 +776,25 @@ async function deleteOldMessages() {
 deleteOldMessages();
 
 setInterval(deleteOldMessages, 6 * 60 * 60 * 1000);
+
+app.post("/chats/:id/read", async (req, res) => {
+  const { id } = req.params;
+  const { userId } = req.body;
+  if (!userId) return res.status(400).json({ error: "userId je obavezan" });
+
+  try {
+    await pool.query(
+      `UPDATE chat_members 
+       SET last_read_at = NOW() 
+       WHERE chat_id = $1 AND user_id = $2`,
+      [id, userId]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška" });
+  }
+});
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
