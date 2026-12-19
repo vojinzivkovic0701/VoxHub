@@ -752,7 +752,7 @@ app.post("/chats/:id/messages", async (req, res) => {
     const message = result.rows[0];
 
     // Emituj poruku svima u chatu
-    io.emit("new-message", message);
+    io.to(id).emit("new-message", message);
 
     res.json(message);
   } catch (err) {
@@ -793,6 +793,47 @@ app.post("/chats/:id/read", async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Greška" });
+  }
+});
+
+// Obriši privatni chat
+app.delete("/chats/:id", async (req, res) => {
+  const { id } = req.params;
+  const { userId } = req.body;
+
+  if (!userId) {
+    return res.status(400).json({ error: "userId je obavezan" });
+  }
+
+  try {
+    // Proveri da li je privatni chat i da li je korisnik član
+    const chat = await pool.query(
+      `SELECT c.type 
+       FROM chats c
+       JOIN chat_members cm ON cm.chat_id = c.id
+       WHERE c.id = $1 AND cm.user_id = $2`,
+      [id, userId]
+    );
+
+    if (chat.rows.length === 0) {
+      return res.status(404).json({ error: "Chat nije pronađen" });
+    }
+
+    if (chat.rows[0].type !== "private") {
+      return res
+        .status(400)
+        .json({ error: "Samo privatni chatovi se mogu obrisati" });
+    }
+
+    // Obriši sve vezano za chat
+    await pool.query("DELETE FROM messages WHERE chat_id = $1", [id]);
+    await pool.query("DELETE FROM chat_members WHERE chat_id = $1", [id]);
+    await pool.query("DELETE FROM chats WHERE id = $1", [id]);
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška pri brisanju chata" });
   }
 });
 

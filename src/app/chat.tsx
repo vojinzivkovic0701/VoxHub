@@ -37,6 +37,7 @@ type Message = {
 export default function Chat() {
   const { userId } = useLocalSearchParams();
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
+  const [chatToDelete, setChatToDelete] = useState<ChatRoom | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"private" | "group">("group");
 
@@ -50,11 +51,14 @@ export default function Chat() {
 
     const loadChats = async () => {
       try {
-        console.log("userId:", userId);
         const res = await fetch(`${API}/my-chats?userId=${userId}`);
         const data = await res.json();
-        console.log("Chatovi sa servera:", data);
         setRooms(data);
+
+        // Pridruži se svim chatovima da bi lista primala poruke
+        data.forEach((room: any) => {
+          socket.emit("join-chat", room.id);
+        });
       } catch (err) {
         console.error(err);
       } finally {
@@ -277,31 +281,37 @@ export default function Chat() {
               }
 
               return (
-                <Pressable
-                  key={room.id}
-                  style={styles.roomCard}
-                  onPress={() => {
-                    setSelectedRoom(room);
-                    // Odmah skloni badge lokalno
-                    setRooms((prev) =>
-                      prev.map((r) =>
-                        r.id === room.id ? { ...r, unread_count: 0 } : r
-                      )
-                    );
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
+                <View key={room.id} style={styles.roomCard}>
+                  <Pressable
+                    style={{ flex: 1 }}
+                    onPress={() => {
+                      setSelectedRoom(room);
+                      setRooms((prev) =>
+                        prev.map((r) =>
+                          r.id === room.id ? { ...r, unread_count: 0 } : r
+                        )
+                      );
+                    }}
+                  >
                     <Text style={styles.roomName}>
                       {room.display_name || room.name}
                     </Text>
                     <Text style={styles.lastMessage} numberOfLines={1}>
-                      {unread === 0 ? subText : subText}
+                      {subText}
                     </Text>
-                  </View>
+                  </Pressable>
 
-                  {/* Samo crvena tačka ako ima nepročitanih */}
                   {unread > 0 && <View style={styles.unreadDot} />}
-                </Pressable>
+
+                  {room.type === "private" && (
+                    <Pressable
+                      onPress={() => setChatToDelete(room)}
+                      style={{ padding: 8, marginLeft: 8 }}
+                    >
+                      <Text style={{ fontSize: 18, color: "#e91e63" }}>🗑️</Text>
+                    </Pressable>
+                  )}
+                </View>
               );
             })
           )}
@@ -314,6 +324,47 @@ export default function Chat() {
             </Text>
           </Pressable>
         </ScrollView>
+      )}
+
+      {chatToDelete && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>Obriši chat?</Text>
+            <Text style={styles.modalText}>
+              Da li si siguran da želiš da obrišeš chat sa{" "}
+              {chatToDelete.display_name}? Ovo će obrisati chat za oba člana.
+            </Text>
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={[styles.modalBtn, { backgroundColor: "#ccc" }]}
+                onPress={() => setChatToDelete(null)}
+              >
+                <Text>Otkaži</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalBtn, { backgroundColor: "#e91e63" }]}
+                onPress={async () => {
+                  try {
+                    await fetch(`${API}/chats/${chatToDelete.id}`, {
+                      method: "DELETE",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ userId }),
+                    });
+                    setRooms((prev) =>
+                      prev.filter((r) => r.id !== chatToDelete.id)
+                    );
+                    setChatToDelete(null);
+                  } catch (err) {
+                    console.error(err);
+                    alert("Greška pri brisanju");
+                  }
+                }}
+              >
+                <Text style={{ color: "#fff" }}>Siguran</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
       )}
     </View>
   );
@@ -480,5 +531,43 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#e91e63",
     marginLeft: 10,
+  },
+  modalOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 1000,
+  },
+  modal: {
+    backgroundColor: "#fff",
+    padding: 20,
+    borderRadius: 12,
+    width: "80%",
+    maxWidth: 320,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    marginBottom: 10,
+  },
+  modalText: {
+    fontSize: 14,
+    color: "#555",
+    marginBottom: 20,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
+  },
+  modalBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
   },
 });
