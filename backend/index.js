@@ -752,7 +752,7 @@ app.post("/chats/:id/messages", async (req, res) => {
     const message = result.rows[0];
 
     // Emituj poruku svima u chatu
-    io.to(id).emit("new-message", message);
+    io.emit("new-message", message);
 
     res.json(message);
   } catch (err) {

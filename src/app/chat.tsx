@@ -65,9 +65,44 @@ export default function Chat() {
     loadChats();
   }, [userId]);
 
+  useEffect(() => {
+    if (!userId) return;
+
+    const handleNewMessage = (message: any) => {
+      setRooms((prev) =>
+        prev.map((room) => {
+          if (room.id === message.chat_id) {
+            const isOpen = selectedRoom?.id === room.id;
+            return {
+              ...room,
+              last_message: message.text, // OVDE JE BILO content
+              last_message_at: message.created_at,
+              unread_count: isOpen ? 0 : (room.unread_count || 0) + 1,
+            };
+          }
+          return room;
+        })
+      );
+    };
+
+    socket.on("new-message", handleNewMessage);
+
+    return () => {
+      socket.off("new-message", handleNewMessage);
+    };
+  }, [userId, selectedRoom]);
+
   // Učitaj poruke + Socket.io kad se otvori chat
   useEffect(() => {
     if (!selectedRoom) return;
+
+    if (userId) {
+      fetch(`${API}/chats/${selectedRoom.id}/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      }).catch(console.error);
+    }
 
     const loadMessages = async () => {
       try {
