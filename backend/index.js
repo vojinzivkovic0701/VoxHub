@@ -676,7 +676,6 @@ app.post("/chats/:id/messages", async (req, res) => {
   }
 
   try {
-    // Sačuvaj poruku
     const result = await pool.query(
       `INSERT INTO messages (chat_id, sender_id, text) 
        VALUES ($1, $2, $3) 
@@ -686,27 +685,18 @@ app.post("/chats/:id/messages", async (req, res) => {
 
     const message = result.rows[0];
 
-    // Pošalji poruku svima koji su u tom chatu
     io.to(id).emit("new-message", message);
 
-    // Uzmi sve članove chata
     const membersResult = await pool.query(
       "SELECT user_id FROM chat_members WHERE chat_id = $1",
       [id]
     );
 
-    // Za svakog člana izračunaj unread i pošalji update
     for (const member of membersResult.rows) {
       const unreadResult = await pool.query(
         `SELECT COUNT(*) as count 
          FROM messages 
-         WHERE chat_id = $1 
-           AND sender_id != $2 
-           AND id > COALESCE(
-             (SELECT last_read_message_id FROM chat_members 
-              WHERE chat_id = $1 AND user_id = $2), 
-             0
-           )`,
+         WHERE chat_id = $1 AND sender_id != $2`,
         [id, member.user_id]
       );
 
@@ -717,12 +707,13 @@ app.post("/chats/:id/messages", async (req, res) => {
         last_message: text.trim(),
         last_message_at: new Date().toISOString(),
         unread_count: unreadCount,
+        status: "accepted",
       });
     }
 
     res.json(message);
   } catch (err) {
-    console.error(err);
+    console.error("Greška u /messages:", err);
     res.status(500).json({ error: "Greška pri slanju poruke" });
   }
 });
