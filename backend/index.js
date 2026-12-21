@@ -687,6 +687,8 @@ app.post("/chats/:id/messages", async (req, res) => {
 
     const message = result.rows[0];
 
+    console.log("Šaljem chat-updated na članove:", members.rows);
+
     // Emituj poruku svima u chatu
     io.to(id).emit("new-message", message);
 

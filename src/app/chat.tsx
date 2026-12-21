@@ -195,6 +195,7 @@ export default function Chat() {
     };
 
     const onChatUpdated = (data: any) => {
+      console.log("chat-updated primljen:", data);
       setRooms((prev) =>
         prev.map((r) => (r.id === data.id ? { ...r, ...data } : r))
       );
