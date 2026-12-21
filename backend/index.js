@@ -35,6 +35,10 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     console.log("Korisnik se odjavio");
   });
+
+  socket.on("join-user", (userId) => {
+    socket.join(`user-${userId}`);
+  });
 });
 
 const pool = new Pool({
@@ -757,10 +761,21 @@ app.delete("/chats/:id", async (req, res) => {
         .json({ error: "Samo privatni chatovi se mogu obrisati" });
     }
 
+    // Pre brisanja uzmi članove
+    const membersResult = await pool.query(
+      "SELECT user_id FROM chat_members WHERE chat_id = $1",
+      [id]
+    );
+
     // Obriši sve vezano za chat
     await pool.query("DELETE FROM messages WHERE chat_id = $1", [id]);
     await pool.query("DELETE FROM chat_members WHERE chat_id = $1", [id]);
     await pool.query("DELETE FROM chats WHERE id = $1", [id]);
+
+    // Obavesti samo članove
+    membersResult.rows.forEach((m) => {
+      io.to(`user-${m.user_id}`).emit("chat-deleted", { id });
+    });
 
     res.json({ success: true });
   } catch (err) {
@@ -872,6 +887,9 @@ app.post("/chats", async (req, res) => {
        FROM chats c WHERE c.id = $1`,
       [chatId, otherUserId]
     );
+
+    io.to(`user-${createdBy}`).emit("chat-created", full.rows[0]);
+    io.to(`user-${otherUserId}`).emit("chat-created", full.rows[0]);
 
     res.json(full.rows[0]);
   } catch (err) {

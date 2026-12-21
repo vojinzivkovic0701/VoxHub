@@ -167,6 +167,32 @@ export default function Chat() {
     };
   }, [selectedRoom]);
 
+  useEffect(() => {
+    if (!userId) return;
+
+    socket.emit("join-user", userId);
+
+    const onChatCreated = (chat: any) => {
+      setRooms((prev) => {
+        if (prev.some((r) => r.id === chat.id)) return prev;
+        return [chat, ...prev];
+      });
+    };
+
+    const onChatDeleted = (data: { id: string }) => {
+      setRooms((prev) => prev.filter((r) => r.id !== data.id));
+      if (selectedRoom?.id === data.id) setSelectedRoom(null);
+    };
+
+    socket.on("chat-created", onChatCreated);
+    socket.on("chat-deleted", onChatDeleted);
+
+    return () => {
+      socket.off("chat-created", onChatCreated);
+      socket.off("chat-deleted", onChatDeleted);
+    };
+  }, [userId]);
+
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedRoom || !userId) return;
 
