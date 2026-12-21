@@ -51,9 +51,18 @@ export default function Chat() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
       });
+
+      // Ažuriraj listu
       setRooms((prev) =>
         prev.map((r) => (r.id === chatId ? { ...r, status: "accepted" } : r))
       );
+
+      // Ažuriraj i trenutno otvoreni chat
+      if (selectedRoom?.id === chatId) {
+        setSelectedRoom((prev) =>
+          prev ? { ...prev, status: "accepted" } : null
+        );
+      }
     } catch (err) {
       console.error(err);
     }
@@ -185,14 +194,25 @@ export default function Chat() {
       if (selectedRoom?.id === data.id) setSelectedRoom(null);
     };
 
+    const onChatUpdated = (data: any) => {
+      setRooms((prev) =>
+        prev.map((r) => (r.id === data.id ? { ...r, ...data } : r))
+      );
+      if (selectedRoom?.id === data.id) {
+        setSelectedRoom((prev) => (prev ? { ...prev, ...data } : null));
+      }
+    };
+
     socket.on("chat-created", onChatCreated);
     socket.on("chat-deleted", onChatDeleted);
+    socket.on("chat-updated", onChatUpdated);
 
     return () => {
       socket.off("chat-created", onChatCreated);
       socket.off("chat-deleted", onChatDeleted);
+      socket.off("chat-updated", onChatUpdated);
     };
-  }, [userId]);
+  }, [userId, selectedRoom]);
 
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedRoom || !userId) return;

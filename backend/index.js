@@ -690,6 +690,20 @@ app.post("/chats/:id/messages", async (req, res) => {
     // Emituj poruku svima u chatu
     io.to(id).emit("new-message", message);
 
+    // Ažuriraj last_message u listi kod oba korisnika
+    const members = await pool.query(
+      "SELECT user_id FROM chat_members WHERE chat_id = $1",
+      [chatId]
+    );
+
+    members.rows.forEach((m) => {
+      io.to(`user-${m.user_id}`).emit("chat-updated", {
+        id: chatId,
+        last_message: text,
+        last_message_at: new Date().toISOString(),
+      });
+    });
+
     res.json(message);
   } catch (err) {
     console.error(err);
@@ -791,10 +805,23 @@ app.post("/chats/:id/accept", async (req, res) => {
 
   try {
     await pool.query(
-      `UPDATE chat_members SET status = 'accepted' 
-       WHERE chat_id = $1 AND user_id = $2`,
+      `UPDATE chat_members SET status = 'accepted' WHERE chat_id = $1 AND user_id = $2`,
       [id, userId]
     );
+
+    // Obavesti oba člana da je status promenjen
+    const members = await pool.query(
+      "SELECT user_id FROM chat_members WHERE chat_id = $1",
+      [id]
+    );
+
+    members.rows.forEach((m) => {
+      io.to(`user-${m.user_id}`).emit("chat-updated", {
+        id,
+        status: "accepted",
+      });
+    });
+
     res.json({ success: true });
   } catch (err) {
     console.error(err);
