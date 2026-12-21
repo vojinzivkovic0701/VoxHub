@@ -587,6 +587,7 @@ app.get("/my-chats", async (req, res) => {
         c.type,
         c.city,
         c.created_at,
+        cm.status,
         (
           SELECT text 
           FROM messages 
@@ -683,14 +684,14 @@ app.post("/chats", async (req, res) => {
 
     // Dodaj kreatora
     await pool.query(
-      `INSERT INTO chat_members (chat_id, user_id) VALUES ($1, $2)`,
+      `INSERT INTO chat_members (chat_id, user_id, status) VALUES ($1, $2, 'accepted')`,
       [chatId, userId]
     );
 
     // Dodaj drugog korisnika ako je privatni
     if (type === "private" && otherUserId) {
       await pool.query(
-        `INSERT INTO chat_members (chat_id, user_id) VALUES ($1, $2)`,
+        `INSERT INTO chat_members (chat_id, user_id, status) VALUES ($1, $2, 'pending')`,
         [chatId, otherUserId]
       );
     }
@@ -834,6 +835,40 @@ app.delete("/chats/:id", async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Greška pri brisanju chata" });
+  }
+});
+
+// Prihvati chat
+app.post("/chats/:id/accept", async (req, res) => {
+  const { id } = req.params;
+  const { userId } = req.body;
+
+  try {
+    await pool.query(
+      `UPDATE chat_members SET status = 'accepted' 
+       WHERE chat_id = $1 AND user_id = $2`,
+      [id, userId]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška" });
+  }
+});
+
+// Odbij chat (briše ga)
+app.post("/chats/:id/decline", async (req, res) => {
+  const { id } = req.params;
+  const { userId } = req.body;
+
+  try {
+    await pool.query("DELETE FROM messages WHERE chat_id = $1", [id]);
+    await pool.query("DELETE FROM chat_members WHERE chat_id = $1", [id]);
+    await pool.query("DELETE FROM chats WHERE id = $1", [id]);
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška" });
   }
 });
 

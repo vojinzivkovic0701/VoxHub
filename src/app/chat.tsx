@@ -40,6 +40,34 @@ export default function Chat() {
   const [chatToDelete, setChatToDelete] = useState<ChatRoom | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"private" | "group">("group");
+  const acceptChat = async (chatId: string) => {
+    try {
+      await fetch(`${API}/chats/${chatId}/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      setRooms((prev) =>
+        prev.map((r) => (r.id === chatId ? { ...r, status: "accepted" } : r))
+      );
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const declineChat = async (chatId: string) => {
+    try {
+      await fetch(`${API}/chats/${chatId}/decline`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      setRooms((prev) => prev.filter((r) => r.id !== chatId));
+      if (selectedRoom?.id === chatId) setSelectedRoom(null);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
