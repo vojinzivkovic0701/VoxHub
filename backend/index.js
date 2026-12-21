@@ -884,6 +884,59 @@ app.get("/users", async (req, res) => {
   }
 });
 
+app.post("/chats", async (req, res) => {
+  const { type, members, createdBy } = req.body;
+
+  if (type !== "private" || !Array.isArray(members) || members.length !== 2) {
+    return res
+      .status(400)
+      .json({ error: "Neispravni podaci za privatni chat" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    // Kreiraj chat (status pending)
+    const chatResult = await client.query(
+      `INSERT INTO chats (type, status, created_by)
+       VALUES ($1, 'pending', $2)
+       RETURNING *`,
+      [type, createdBy]
+    );
+    const chat = chatResult.rows[0];
+
+    // Dodaj oba korisnika u chat_members
+    for (const memberId of members) {
+      await client.query(
+        `INSERT INTO chat_members (chat_id, user_id) VALUES ($1, $2)`,
+        [chat.id, memberId]
+      );
+    }
+
+    await client.query("COMMIT");
+
+    // Vrati kompletan objekat (da frontend može odmah da ga prikaže)
+    const otherUserId = members.find((id) => id !== createdBy);
+    const full = await pool.query(
+      `SELECT c.*,
+              u.name AS display_name
+       FROM chats c
+       LEFT JOIN users u ON u.id = $2
+       WHERE c.id = $1`,
+      [chat.id, otherUserId]
+    );
+
+    res.status(201).json(full.rows[0]);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error(err);
+    res.status(500).json({ error: "Greška pri kreiranju chata" });
+  } finally {
+    client.release();
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server radi na portu ${PORT}`);
