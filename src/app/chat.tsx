@@ -392,11 +392,7 @@ export default function Chat() {
           ) : (
             filteredRooms.map((room) => {
               const unread = room.unread_count || 0;
-
-              let subText = room.last_message || "Nema poruka";
-              if (unread >= 2) {
-                subText = "2+ poruke";
-              }
+              const subText = room.last_message || "Nema poruka";
 
               return (
                 <View key={room.id} style={styles.roomCard}>
@@ -419,7 +415,13 @@ export default function Chat() {
                     </Text>
                   </Pressable>
 
-                  {unread > 0 && <View style={styles.unreadDot} />}
+                  {unread > 0 && (
+                    <View style={styles.unreadBadge}>
+                      <Text style={styles.unreadText}>
+                        {unread > 2 ? "2+ poruke" : unread}
+                      </Text>
+                    </View>
+                  )}
 
                   {/* Dugmad za prihvatanje/odbijanje */}
                   {room.type === "private" && room.status === "pending" && (

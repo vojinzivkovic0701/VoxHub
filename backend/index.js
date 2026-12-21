@@ -671,9 +671,12 @@ app.post("/chats/:id/messages", async (req, res) => {
   const { id } = req.params;
   const { senderId, text } = req.body;
 
-  if (!text?.trim()) return res.status(400).json({ error: "Poruka je prazna" });
+  if (!text?.trim()) {
+    return res.status(400).json({ error: "Poruka je prazna" });
+  }
 
   try {
+    // Sačuvaj poruku
     const result = await pool.query(
       `INSERT INTO messages (chat_id, sender_id, text) 
        VALUES ($1, $2, $3) 
@@ -683,24 +686,39 @@ app.post("/chats/:id/messages", async (req, res) => {
 
     const message = result.rows[0];
 
-    // Emituj poruku svima u chatu
+    // Pošalji poruku svima koji su u tom chatu
     io.to(id).emit("new-message", message);
 
-    // Uzmi članove i pošalji im ažuriranje liste
-    const members = await pool.query(
+    // Uzmi sve članove chata
+    const membersResult = await pool.query(
       "SELECT user_id FROM chat_members WHERE chat_id = $1",
       [id]
     );
 
-    console.log("Šaljem chat-updated na članove:", members.rows);
+    // Za svakog člana izračunaj unread i pošalji update
+    for (const member of membersResult.rows) {
+      const unreadResult = await pool.query(
+        `SELECT COUNT(*) as count 
+         FROM messages 
+         WHERE chat_id = $1 
+           AND sender_id != $2 
+           AND id > COALESCE(
+             (SELECT last_read_message_id FROM chat_members 
+              WHERE chat_id = $1 AND user_id = $2), 
+             0
+           )`,
+        [id, member.user_id]
+      );
 
-    members.rows.forEach((m) => {
-      io.to(`user-${m.user_id}`).emit("chat-updated", {
+      const unreadCount = parseInt(unreadResult.rows[0].count) || 0;
+
+      io.to(`user-${member.user_id}`).emit("chat-updated", {
         id,
         last_message: text.trim(),
         last_message_at: new Date().toISOString(),
+        unread_count: unreadCount,
       });
-    });
+    }
 
     res.json(message);
   } catch (err) {
