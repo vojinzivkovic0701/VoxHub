@@ -825,7 +825,7 @@ app.post("/chats/:id/accept", async (req, res) => {
       [id, userId]
     );
 
-    // Obavesti oba člana da je status promenjen
+    // Obavesti oba člana
     const members = await pool.query(
       "SELECT user_id FROM chat_members WHERE chat_id = $1",
       [id]
