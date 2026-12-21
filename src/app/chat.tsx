@@ -174,7 +174,8 @@ export default function Chat() {
 
     const onChatCreated = (chat: any) => {
       setRooms((prev) => {
-        if (prev.some((r) => r.id === chat.id)) return prev;
+        const exists = prev.find((r) => r.id === chat.id);
+        if (exists) return prev;
         return [chat, ...prev];
       });
     };
@@ -546,7 +547,6 @@ export default function Chat() {
                           return;
                         }
 
-                        setRooms((prev) => [newChat, ...prev]);
                         setShowNewPrivate(false);
                         setSearchUser("");
                       } catch (err) {

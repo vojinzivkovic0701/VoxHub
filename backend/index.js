@@ -880,18 +880,39 @@ app.post("/chats", async (req, res) => {
       [chatId, otherUserId]
     );
 
-    // Vrati chat sa display_name
-    const full = await pool.query(
-      `SELECT c.*, 
-              (SELECT name FROM users WHERE id = $2) AS display_name
-       FROM chats c WHERE c.id = $1`,
-      [chatId, otherUserId]
+    // Uzmi imena oba korisnika
+    const usersResult = await pool.query(
+      `SELECT id, name FROM users WHERE id = $1 OR id = $2`,
+      [createdBy, otherUserId]
     );
+    const creatorName =
+      usersResult.rows.find((u) => u.id === createdBy)?.name || "Korisnik";
+    const otherName =
+      usersResult.rows.find((u) => u.id === otherUserId)?.name || "Korisnik";
 
-    io.to(`user-${createdBy}`).emit("chat-created", full.rows[0]);
-    io.to(`user-${otherUserId}`).emit("chat-created", full.rows[0]);
+    // Chat za kreatora
+    const chatForCreator = {
+      ...newChat.rows[0],
+      display_name: otherName,
+      status: "accepted",
+      last_message: null,
+      unread_count: 0,
+    };
 
-    res.json(full.rows[0]);
+    // Chat za drugog korisnika
+    const chatForOther = {
+      ...newChat.rows[0],
+      display_name: creatorName,
+      status: "pending",
+      last_message: null,
+      unread_count: 0,
+    };
+
+    // Pošalji samo njima
+    io.to(`user-${createdBy}`).emit("chat-created", chatForCreator);
+    io.to(`user-${otherUserId}`).emit("chat-created", chatForOther);
+
+    res.json(chatForCreator);
   } catch (err) {
     console.error(err);
     res
