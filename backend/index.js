@@ -808,9 +808,19 @@ app.post("/chats/:id/decline", async (req, res) => {
   const { userId } = req.body;
 
   try {
+    const membersResult = await pool.query(
+      "SELECT user_id FROM chat_members WHERE chat_id = $1",
+      [id]
+    );
+
     await pool.query("DELETE FROM messages WHERE chat_id = $1", [id]);
     await pool.query("DELETE FROM chat_members WHERE chat_id = $1", [id]);
     await pool.query("DELETE FROM chats WHERE id = $1", [id]);
+
+    membersResult.rows.forEach((m) => {
+      io.to(`user-${m.user_id}`).emit("chat-deleted", { id });
+    });
+
     res.json({ success: true });
   } catch (err) {
     console.error(err);
