@@ -510,7 +510,16 @@ export default function Chat() {
                             createdBy: userId,
                           }),
                         });
+
+                        console.log("Status:", res.status);
                         const newChat = await res.json();
+                        console.log("Odgovor:", newChat);
+
+                        if (!res.ok) {
+                          alert("Greška: " + (newChat.error || "Nepoznata"));
+                          return;
+                        }
+
                         setRooms((prev) => [newChat, ...prev]);
                         setShowNewPrivate(false);
                         setSearchUser("");
