@@ -671,37 +671,33 @@ app.post("/chats/:id/messages", async (req, res) => {
   const { id } = req.params;
   const { senderId, text } = req.body;
 
-  if (!senderId || !text?.trim()) {
-    return res.status(400).json({ error: "senderId i text su obavezni" });
-  }
+  if (!text?.trim()) return res.status(400).json({ error: "Poruka je prazna" });
 
   try {
     const result = await pool.query(
-      `
-      INSERT INTO messages (chat_id, sender_id, text)
-      VALUES ($1, $2, $3)
-      RETURNING *
-      `,
+      `INSERT INTO messages (chat_id, sender_id, text) 
+       VALUES ($1, $2, $3) 
+       RETURNING *`,
       [id, senderId, text.trim()]
     );
 
     const message = result.rows[0];
 
-    console.log("Šaljem chat-updated na članove:", members.rows);
-
     // Emituj poruku svima u chatu
     io.to(id).emit("new-message", message);
 
-    // Ažuriraj last_message u listi kod oba korisnika
+    // Uzmi članove i pošalji im ažuriranje liste
     const members = await pool.query(
       "SELECT user_id FROM chat_members WHERE chat_id = $1",
-      [chatId]
+      [id]
     );
+
+    console.log("Šaljem chat-updated na članove:", members.rows);
 
     members.rows.forEach((m) => {
       io.to(`user-${m.user_id}`).emit("chat-updated", {
-        id: chatId,
-        last_message: text,
+        id,
+        last_message: text.trim(),
         last_message_at: new Date().toISOString(),
       });
     });
