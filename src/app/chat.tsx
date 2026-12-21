@@ -24,6 +24,7 @@ type ChatRoom = {
   last_message: string | null;
   unread_count: number;
   display_name: string;
+  status?: string;
 };
 
 type Message = {
@@ -40,6 +41,9 @@ export default function Chat() {
   const [chatToDelete, setChatToDelete] = useState<ChatRoom | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"private" | "group">("group");
+  const [showNewPrivate, setShowNewPrivate] = useState(false);
+  const [users, setUsers] = useState<any[]>([]);
+  const [searchUser, setSearchUser] = useState("");
   const acceptChat = async (chatId: string) => {
     try {
       await fetch(`${API}/chats/${chatId}/accept`, {
@@ -166,6 +170,11 @@ export default function Chat() {
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedRoom || !userId) return;
 
+    // Auto-prihvatanje ako je pending
+    if (selectedRoom.status === "pending") {
+      await acceptChat(selectedRoom.id);
+    }
+
     try {
       const res = await fetch(`${API}/chats/${selectedRoom.id}/messages`, {
         method: "POST",
@@ -178,7 +187,6 @@ export default function Chat() {
 
       const msg = await res.json();
       setNewMessage("");
-      // Poruka će stići preko socket-a, pa je ne dodajemo ovde
     } catch (err) {
       console.error(err);
     }
@@ -233,6 +241,40 @@ export default function Chat() {
             </View>
           ))}
         </ScrollView>
+        {selectedRoom?.status === "pending" && (
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "center",
+              padding: 10,
+              backgroundColor: "#fff3e0",
+            }}
+          >
+            <Pressable
+              onPress={() => acceptChat(selectedRoom.id)}
+              style={{
+                backgroundColor: "#4caf50",
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                borderRadius: 8,
+                marginRight: 10,
+              }}
+            >
+              <Text style={{ color: "#fff" }}>✓ Prihvati</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => declineChat(selectedRoom.id)}
+              style={{
+                backgroundColor: "#e91e63",
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                borderRadius: 8,
+              }}
+            >
+              <Text style={{ color: "#fff" }}>✕ Odbij</Text>
+            </Pressable>
+          </View>
+        )}
 
         <View style={styles.inputContainer}>
           <TextInput
@@ -331,7 +373,30 @@ export default function Chat() {
 
                   {unread > 0 && <View style={styles.unreadDot} />}
 
-                  {room.type === "private" && (
+                  {/* Dugmad za prihvatanje/odbijanje */}
+                  {room.type === "private" && room.status === "pending" && (
+                    <View style={{ flexDirection: "row" }}>
+                      <Pressable
+                        onPress={() => acceptChat(room.id)}
+                        style={{ padding: 8 }}
+                      >
+                        <Text style={{ fontSize: 18, color: "#4caf50" }}>
+                          ✓
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => declineChat(room.id)}
+                        style={{ padding: 8 }}
+                      >
+                        <Text style={{ fontSize: 18, color: "#e91e63" }}>
+                          ✕
+                        </Text>
+                      </Pressable>
+                    </View>
+                  )}
+
+                  {/* Kanta (samo ako nije pending ili ako hoćeš da je uvek vidi) */}
+                  {room.type === "private" && room.status !== "pending" && (
                     <Pressable
                       onPress={() => setChatToDelete(room)}
                       style={{ padding: 8, marginLeft: 8 }}
@@ -344,7 +409,19 @@ export default function Chat() {
             })
           )}
 
-          <Pressable style={styles.joinBtn}>
+          <Pressable
+            style={styles.joinBtn}
+            onPress={() => {
+              if (activeTab === "private") {
+                setShowNewPrivate(true);
+                // Učitaj korisnike
+                fetch(`${API}/users`)
+                  .then((r) => r.json())
+                  .then((data) => setUsers(data))
+                  .catch(console.error);
+              }
+            }}
+          >
             <Text style={styles.joinText}>
               {activeTab === "private"
                 ? "+ Novi privatni chat"
@@ -391,6 +468,75 @@ export default function Chat() {
                 <Text style={{ color: "#fff" }}>Siguran</Text>
               </Pressable>
             </View>
+          </View>
+        </View>
+      )}
+
+      {showNewPrivate && (
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modal, { maxHeight: "70%" }]}>
+            <Text style={styles.modalTitle}>Novi privatni chat</Text>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Pretraži korisnika..."
+              value={searchUser}
+              onChangeText={setSearchUser}
+            />
+
+            <ScrollView style={{ maxHeight: 300, marginVertical: 10 }}>
+              {users
+                .filter(
+                  (u) =>
+                    u.id !== userId &&
+                    u.name?.toLowerCase().includes(searchUser.toLowerCase())
+                )
+                .map((user) => (
+                  <Pressable
+                    key={user.id}
+                    style={{
+                      padding: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: "#eee",
+                    }}
+                    onPress={async () => {
+                      try {
+                        const res = await fetch(`${API}/chats`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            type: "private",
+                            members: [userId, user.id],
+                            createdBy: userId,
+                          }),
+                        });
+                        const newChat = await res.json();
+                        setRooms((prev) => [newChat, ...prev]);
+                        setShowNewPrivate(false);
+                        setSearchUser("");
+                      } catch (err) {
+                        console.error(err);
+                        alert("Greška pri kreiranju chata");
+                      }
+                    }}
+                  >
+                    <Text>{user.name}</Text>
+                  </Pressable>
+                ))}
+            </ScrollView>
+
+            <Pressable
+              style={[
+                styles.modalBtn,
+                { backgroundColor: "#ccc", alignSelf: "center" },
+              ]}
+              onPress={() => {
+                setShowNewPrivate(false);
+                setSearchUser("");
+              }}
+            >
+              <Text>Zatvori</Text>
+            </Pressable>
           </View>
         </View>
       )}
