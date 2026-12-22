@@ -862,7 +862,7 @@ app.post("/chats/:id/messages", async (req, res) => {
         unreadCount = parseInt(unreadResult.rows[0].count) || 0;
       }
 
-      io.to(`user-${member.user_id}`).emit("chat-updated", {
+      io.to("user-" + member.user_id).emit("chat-updated", {
         id,
         last_message: text.trim(),
         last_message_at: new Date().toISOString(),
