@@ -849,14 +849,18 @@ app.post("/chats/:id/messages", async (req, res) => {
     );
 
     for (const member of membersResult.rows) {
-      const unreadResult = await pool.query(
-        `SELECT COUNT(*) as count 
-         FROM messages 
-         WHERE chat_id = $1 AND sender_id != $2`,
-        [id, member.user_id]
-      );
+      const isSender = member.user_id === senderId;
 
-      const unreadCount = parseInt(unreadResult.rows[0].count) || 0;
+      let unreadCount = 0;
+      if (!isSender) {
+        const unreadResult = await pool.query(
+          `SELECT COUNT(*) as count 
+           FROM messages 
+           WHERE chat_id = $1 AND sender_id != $2`,
+          [id, member.user_id]
+        );
+        unreadCount = parseInt(unreadResult.rows[0].count) || 0;
+      }
 
       io.to(`user-${member.user_id}`).emit("chat-updated", {
         id,
@@ -873,18 +877,6 @@ app.post("/chats/:id/messages", async (req, res) => {
     res.status(500).json({ error: "Greška pri slanju poruke" });
   }
 });
-
-async function deleteOldMessages() {
-  try {
-    const result = await pool.query(
-      `DELETE FROM messages 
-       WHERE created_at < NOW() - INTERVAL '7 days'`
-    );
-    console.log(`Obrisano ${result.rowCount} starih poruka`);
-  } catch (err) {
-    console.error("Greška pri brisanju starih poruka:", err);
-  }
-}
 
 deleteOldMessages();
 

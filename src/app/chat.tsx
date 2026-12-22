@@ -125,11 +125,12 @@ export default function Chat() {
         prev.map((room) => {
           if (room.id === message.chat_id) {
             const isOpen = selectedRoom?.id === room.id;
+            const isMine = String(message.sender_id) === String(userId);
             return {
               ...room,
-              last_message: message.text, // OVDE JE BILO content
+              last_message: message.text,
               last_message_at: message.created_at,
-              unread_count: isOpen ? 0 : (room.unread_count || 0) + 1,
+              unread_count: isOpen || isMine ? 0 : (room.unread_count || 0) + 1,
             };
           }
           return room;
