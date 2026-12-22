@@ -1185,15 +1185,41 @@ app.post("/chats/:id/leave", async (req, res) => {
       [id, userId]
     );
 
-    // Proveri da li je chat ostao prazan
     const remaining = await pool.query(
-      `SELECT 1 FROM chat_members WHERE chat_id = $1 LIMIT 1`,
+      `SELECT user_id FROM chat_members WHERE chat_id = $1`,
       [id]
     );
 
-    if (remaining.rows.length === 0) {
+    if (remaining.rows.length <= 1) {
+      // Obriši chat ako je ostao 1 ili 0
       await pool.query("DELETE FROM messages WHERE chat_id = $1", [id]);
+      await pool.query("DELETE FROM chat_members WHERE chat_id = $1", [id]);
       await pool.query("DELETE FROM chats WHERE id = $1", [id]);
+
+      remaining.rows.forEach((m) => {
+        io.to(`user-${m.user_id}`).emit("chat-deleted", { id });
+      });
+      io.to(`user-${userId}`).emit("chat-deleted", { id });
+    } else {
+      // Ažuriraj imena ostalima
+      const usersResult = await pool.query(
+        `SELECT id, name FROM users WHERE id = ANY($1)`,
+        [remaining.rows.map((m) => m.user_id)]
+      );
+
+      remaining.rows.forEach((m) => {
+        const otherNames = usersResult.rows
+          .filter((u) => u.id !== m.user_id)
+          .map((u) => u.name)
+          .join(", ");
+
+        io.to(`user-${m.user_id}`).emit("chat-updated", {
+          id,
+          display_name: otherNames || "Privatni grupni chat",
+        });
+      });
+
+      io.to(`user-${userId}`).emit("chat-deleted", { id });
     }
 
     res.json({ success: true });

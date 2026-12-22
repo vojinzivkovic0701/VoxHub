@@ -448,16 +448,22 @@ export default function Chat() {
                   )}
 
                   {/* Kanta (samo ako nije pending ili ako hoćeš da je uvek vidi) */}
-                  {room.type === "private" && room.status !== "pending" && (
-                    <Pressable
-                      onPress={() => setChatToDelete(room)}
-                      style={{ padding: 8, marginLeft: 8 }}
-                    >
-                      <Text style={{ fontSize: 18, color: "#e91e63" }}>🗑️</Text>
-                    </Pressable>
-                  )}
+                  {room.type === "private" &&
+                    room.status !== "pending" &&
+                    !room.display_name?.includes(",") && (
+                      <Pressable
+                        onPress={() => setChatToDelete(room)}
+                        style={{ padding: 8, marginLeft: 8 }}
+                      >
+                        <Text style={{ fontSize: 18, color: "#e91e63" }}>
+                          🗑️
+                        </Text>
+                      </Pressable>
+                    )}
 
-                  {room.type === "group" && (
+                  {(room.type === "group" ||
+                    (room.type === "private" &&
+                      room.display_name?.includes(","))) && (
                     <Pressable
                       onPress={() => setChatToLeave(room)}
                       style={{ padding: 8, marginLeft: 8 }}
