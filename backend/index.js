@@ -1032,93 +1032,64 @@ app.get("/users", async (req, res) => {
 });
 
 app.post("/chats", async (req, res) => {
-  const { type, members, createdBy } = req.body;
+  const { type, members, createdBy, isGroup } = req.body;
 
-  if (type !== "private" || !Array.isArray(members) || members.length !== 2) {
-    return res
-      .status(400)
-      .json({ error: "Neispravni podaci za privatni chat" });
+  if (type !== "private" || !Array.isArray(members) || members.length < 2) {
+    return res.status(400).json({ error: "Neispravni podaci" });
   }
 
-  const otherUserId = members.find((id) => id !== createdBy);
-
   try {
-    // Proveri da li već postoji
-    const existing = await pool.query(
-      `
-      SELECT c.id
-      FROM chats c
-      WHERE c.type = 'private'
-        AND EXISTS (SELECT 1 FROM chat_members WHERE chat_id = c.id AND user_id = $1)
-        AND EXISTS (SELECT 1 FROM chat_members WHERE chat_id = c.id AND user_id = $2)
-      LIMIT 1
-      `,
-      [createdBy, otherUserId]
-    );
+    const chatName = isGroup ? "Privatni grupni chat" : "Privatni chat";
 
-    if (existing.rows.length > 0) {
-      return res.json({ id: existing.rows[0].id, alreadyExists: true });
-    }
-
-    // Kreiraj chat
     const newChat = await pool.query(
-      `INSERT INTO chats (name, type) 
-       VALUES ($1, $2) 
-       RETURNING *`,
-      ["Privatni chat", type]
+      `INSERT INTO chats (name, type) VALUES ($1, $2) RETURNING *`,
+      [chatName, type]
     );
     const chatId = newChat.rows[0].id;
 
-    // Dodaj kreatora (accepted)
+    // Kreator je accepted
     await pool.query(
       `INSERT INTO chat_members (chat_id, user_id, status) VALUES ($1, $2, 'accepted')`,
       [chatId, createdBy]
     );
 
-    // Dodaj drugog (pending)
-    await pool.query(
-      `INSERT INTO chat_members (chat_id, user_id, status) VALUES ($1, $2, 'pending')`,
-      [chatId, otherUserId]
-    );
+    // Ostali su pending
+    for (const memberId of members) {
+      if (memberId !== createdBy) {
+        await pool.query(
+          `INSERT INTO chat_members (chat_id, user_id, status) VALUES ($1, $2, 'pending')`,
+          [chatId, memberId]
+        );
+      }
+    }
 
-    // Uzmi imena oba korisnika
+    // Obavesti sve
     const usersResult = await pool.query(
-      `SELECT id, name FROM users WHERE id = $1 OR id = $2`,
-      [createdBy, otherUserId]
+      `SELECT id, name FROM users WHERE id = ANY($1)`,
+      [members]
     );
-    const creatorName =
-      usersResult.rows.find((u) => u.id === createdBy)?.name || "Korisnik";
-    const otherName =
-      usersResult.rows.find((u) => u.id === otherUserId)?.name || "Korisnik";
 
-    // Chat za kreatora
-    const chatForCreator = {
-      ...newChat.rows[0],
-      display_name: otherName,
-      status: "accepted",
-      last_message: null,
-      unread_count: 0,
-    };
+    members.forEach((memberId) => {
+      const otherNames = usersResult.rows
+        .filter((u) => u.id !== memberId)
+        .map((u) => u.name)
+        .join(", ");
 
-    // Chat za drugog korisnika
-    const chatForOther = {
-      ...newChat.rows[0],
-      display_name: creatorName,
-      status: "pending",
-      last_message: null,
-      unread_count: 0,
-    };
+      const chatForMember = {
+        ...newChat.rows[0],
+        display_name: otherNames || chatName,
+        status: memberId === createdBy ? "accepted" : "pending",
+        last_message: null,
+        unread_count: 0,
+      };
 
-    // Pošalji samo njima
-    io.to(`user-${createdBy}`).emit("chat-created", chatForCreator);
-    io.to(`user-${otherUserId}`).emit("chat-created", chatForOther);
+      io.to(`user-${memberId}`).emit("chat-created", chatForMember);
+    });
 
-    res.json(chatForCreator);
+    res.json({ id: chatId });
   } catch (err) {
     console.error(err);
-    res
-      .status(500)
-      .json({ error: "Greška pri kreiranju chata", details: err.message });
+    res.status(500).json({ error: "Greška pri kreiranju chata" });
   }
 });
 

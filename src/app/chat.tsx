@@ -43,9 +43,12 @@ export default function Chat() {
   const [activeTab, setActiveTab] = useState<"private" | "group">("group");
   const [showNewPrivate, setShowNewPrivate] = useState(false);
   const [showJoinGroup, setShowJoinGroup] = useState(false);
+  const [showNewPrivateGroup, setShowNewPrivateGroup] = useState(false);
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [groupSearch, setGroupSearch] = useState("");
   const [groupChats, setGroupChats] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [chatToLeave, setChatToLeave] = useState<ChatRoom | null>(null);
   const [searchUser, setSearchUser] = useState("");
   const acceptChat = async (chatId: string) => {
     try {
@@ -458,20 +461,7 @@ export default function Chat() {
 
                   {room.type === "group" && (
                     <Pressable
-                      onPress={async () => {
-                        try {
-                          await fetch(`${API}/chats/${room.id}/leave`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ userId }),
-                          });
-                          setRooms((prev) =>
-                            prev.filter((r) => r.id !== room.id)
-                          );
-                        } catch (err) {
-                          console.error(err);
-                        }
-                      }}
+                      onPress={() => setChatToLeave(room)}
                       style={{ padding: 8, marginLeft: 8 }}
                     >
                       <Text style={{ fontSize: 16, color: "#e91e63" }}>
@@ -484,30 +474,47 @@ export default function Chat() {
             })
           )}
 
-          <Pressable
-            style={styles.joinBtn}
-            onPress={() => {
-              if (activeTab === "private") {
-                setShowNewPrivate(true);
-                fetch(`${API}/users`)
-                  .then((r) => r.json())
-                  .then(setUsers)
-                  .catch(console.error);
-              } else {
+          {activeTab === "private" ? (
+            <View style={{ flexDirection: "row", margin: 16, gap: 10 }}>
+              <Pressable
+                style={[styles.joinBtn, { flex: 1, margin: 0 }]}
+                onPress={() => {
+                  setShowNewPrivate(true);
+                  fetch(`${API}/users`)
+                    .then((r) => r.json())
+                    .then(setUsers)
+                    .catch(console.error);
+                }}
+              >
+                <Text style={styles.joinText}>+ Privatni chat</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.joinBtn, { flex: 1, margin: 0 }]}
+                onPress={() => {
+                  setShowNewPrivateGroup(true);
+                  fetch(`${API}/users`)
+                    .then((r) => r.json())
+                    .then(setUsers)
+                    .catch(console.error);
+                }}
+              >
+                <Text style={styles.joinText}>+ Privatni grupni</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              style={styles.joinBtn}
+              onPress={() => {
                 setShowJoinGroup(true);
                 fetch(`${API}/group-chats`)
                   .then((r) => r.json())
                   .then(setGroupChats)
                   .catch(console.error);
-              }
-            }}
-          >
-            <Text style={styles.joinText}>
-              {activeTab === "private"
-                ? "+ Novi privatni chat"
-                : "+ Pridruži se drugom chatu"}
-            </Text>
-          </Pressable>
+              }}
+            >
+              <Text style={styles.joinText}>+ Pridruži se drugom chatu</Text>
+            </Pressable>
+          )}
         </ScrollView>
       )}
 
@@ -546,6 +553,46 @@ export default function Chat() {
                 }}
               >
                 <Text style={{ color: "#fff" }}>Siguran</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {chatToLeave && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modal}>
+            <Text style={styles.modalTitle}>Izađi iz chata?</Text>
+            <Text style={styles.modalText}>
+              Da li si siguran da želiš da izađeš iz{" "}
+              {chatToLeave.display_name || chatToLeave.name}?
+            </Text>
+            <View style={styles.modalButtons}>
+              <Pressable
+                style={[styles.modalBtn, { backgroundColor: "#ccc" }]}
+                onPress={() => setChatToLeave(null)}
+              >
+                <Text>Otkaži</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalBtn, { backgroundColor: "#e91e63" }]}
+                onPress={async () => {
+                  try {
+                    await fetch(`${API}/chats/${chatToLeave.id}/leave`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ userId }),
+                    });
+                    setRooms((prev) =>
+                      prev.filter((r) => r.id !== chatToLeave.id)
+                    );
+                    setChatToLeave(null);
+                  } catch (err) {
+                    console.error(err);
+                  }
+                }}
+              >
+                <Text style={{ color: "#fff" }}>Izađi</Text>
               </Pressable>
             </View>
           </View>
@@ -625,6 +672,104 @@ export default function Chat() {
             >
               <Text>Zatvori</Text>
             </Pressable>
+          </View>
+        </View>
+      )}
+
+      {showNewPrivateGroup && (
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modal, { maxHeight: "70%" }]}>
+            <Text style={styles.modalTitle}>Novi privatni grupni chat</Text>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Pretraži korisnike..."
+              value={searchUser}
+              onChangeText={setSearchUser}
+            />
+
+            <ScrollView style={{ maxHeight: 300, marginVertical: 10 }}>
+              {users
+                .filter(
+                  (u) =>
+                    u.id !== userId &&
+                    u.name?.toLowerCase().includes(searchUser.toLowerCase())
+                )
+                .map((user) => {
+                  const isSelected = selectedUsers.includes(user.id);
+                  return (
+                    <Pressable
+                      key={user.id}
+                      style={{
+                        padding: 12,
+                        borderBottomWidth: 1,
+                        borderBottomColor: "#eee",
+                        backgroundColor: isSelected ? "#e3f2fd" : "transparent",
+                      }}
+                      onPress={() => {
+                        setSelectedUsers((prev) =>
+                          isSelected
+                            ? prev.filter((id) => id !== user.id)
+                            : [...prev, user.id]
+                        );
+                      }}
+                    >
+                      <Text>
+                        {user.name} {isSelected ? "✓" : ""}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+            </ScrollView>
+
+            <View
+              style={{
+                flexDirection: "row",
+                gap: 10,
+                justifyContent: "center",
+              }}
+            >
+              <Pressable
+                style={[styles.modalBtn, { backgroundColor: "#ccc" }]}
+                onPress={() => {
+                  setShowNewPrivateGroup(false);
+                  setSearchUser("");
+                  setSelectedUsers([]);
+                }}
+              >
+                <Text>Zatvori</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalBtn, { backgroundColor: "#007bff" }]}
+                onPress={async () => {
+                  if (selectedUsers.length === 0) return;
+                  try {
+                    const res = await fetch(`${API}/chats`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        type: "private",
+                        members: [userId, ...selectedUsers],
+                        createdBy: userId,
+                        isGroup: true,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                      alert(data.error || "Greška");
+                      return;
+                    }
+                    setShowNewPrivateGroup(false);
+                    setSearchUser("");
+                    setSelectedUsers([]);
+                  } catch (err) {
+                    console.error(err);
+                  }
+                }}
+              >
+                <Text style={{ color: "#fff" }}>Kreiraj</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       )}
