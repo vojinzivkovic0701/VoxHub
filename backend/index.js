@@ -49,6 +49,7 @@ const pool = new Pool({
 });
 
 async function cleanupCityChat(city) {
+  console.log("cleanupCityChat pozvan za:", city);
   if (!city) return;
 
   try {
@@ -56,6 +57,7 @@ async function cleanupCityChat(city) {
       `SELECT id FROM chats WHERE type = 'group' AND city = $1 LIMIT 1`,
       [city]
     );
+    console.log("Pronađen chat:", chatResult.rows);
 
     if (chatResult.rows.length === 0) return;
 
@@ -65,11 +67,13 @@ async function cleanupCityChat(city) {
       `SELECT 1 FROM users WHERE city = $1 LIMIT 1`,
       [city]
     );
+    console.log("Korisnici iz grada:", usersFromCity.rows.length);
 
     const apartmentsInCity = await pool.query(
       `SELECT 1 FROM apartments WHERE city = $1 LIMIT 1`,
       [city]
     );
+    console.log("Apartmani u gradu:", apartmentsInCity.rows.length);
 
     if (usersFromCity.rows.length === 0 && apartmentsInCity.rows.length === 0) {
       await pool.query("DELETE FROM messages WHERE chat_id = $1", [chatId]);
