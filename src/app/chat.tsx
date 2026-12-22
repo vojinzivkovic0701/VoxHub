@@ -46,6 +46,7 @@ export default function Chat() {
   const [showNewPrivateGroup, setShowNewPrivateGroup] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [groupSearch, setGroupSearch] = useState("");
+  const [hoveredMessage, setHoveredMessage] = useState<string | null>(null);
   const [groupChats, setGroupChats] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [chatToLeave, setChatToLeave] = useState<ChatRoom | null>(null);
@@ -301,6 +302,19 @@ export default function Chat() {
           style={styles.messages}
           contentContainerStyle={{ padding: 16 }}
         >
+          {messageMenu && (
+            <Pressable
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 5,
+              }}
+              onPress={() => setMessageMenu(null)}
+            />
+          )}
           {messages.map((msg) => (
             <View
               key={msg.id}
@@ -323,75 +337,83 @@ export default function Chat() {
                 {msg.text}
               </Text>
 
-              {msg.sender_id === userId && (
-                <Pressable
-                  onPress={() =>
-                    setMessageMenu(messageMenu === msg.id ? null : msg.id)
-                  }
-                  style={{
-                    position: "absolute",
-                    right: -28,
-                    top: 8,
-                    padding: 4,
-                  }}
-                >
-                  <Text style={{ color: "#fff", fontSize: 14 }}>▼</Text>
-                </Pressable>
-              )}
+              {String(msg.sender_id) === String(userId) && (
+                <>
+                  <Pressable
+                    onPress={() =>
+                      setMessageMenu(messageMenu === msg.id ? null : msg.id)
+                    }
+                    onHoverIn={() => setHoveredMessage(msg.id)}
+                    onHoverOut={() => setHoveredMessage(null)}
+                    style={{
+                      position: "absolute",
+                      right: 4,
+                      top: 2,
+                      padding: 4,
+                      opacity:
+                        hoveredMessage === msg.id || messageMenu === msg.id
+                          ? 1
+                          : 0,
+                    }}
+                  >
+                    <Text style={{ color: "#fff", fontSize: 14 }}>▼</Text>
+                  </Pressable>
 
-              {messageMenu === msg.id && (
-                <View
-                  style={{
-                    position: "absolute",
-                    right: -140,
-                    top: 30,
-                    backgroundColor: "#333",
-                    borderRadius: 8,
-                    padding: 4,
-                    zIndex: 10,
-                    minWidth: 120,
-                  }}
-                >
-                  <Pressable
-                    style={{ padding: 10 }}
-                    onPress={() => {
-                      navigator.clipboard.writeText(msg.text);
-                      setMessageMenu(null);
-                    }}
-                  >
-                    <Text style={{ color: "#fff" }}>Kopiraj</Text>
-                  </Pressable>
-                  <Pressable
-                    style={{ padding: 10 }}
-                    onPress={() => {
-                      setEditingMessage(msg);
-                      setNewMessage(msg.text);
-                      setMessageMenu(null);
-                    }}
-                  >
-                    <Text style={{ color: "#fff" }}>Izmeni</Text>
-                  </Pressable>
-                  <Pressable
-                    style={{ padding: 10 }}
-                    onPress={async () => {
-                      try {
-                        await fetch(`${API}/messages/${msg.id}`, {
-                          method: "DELETE",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ userId }),
-                        });
-                        setMessages((prev) =>
-                          prev.filter((m) => m.id !== msg.id)
-                        );
-                        setMessageMenu(null);
-                      } catch (err) {
-                        console.error(err);
-                      }
-                    }}
-                  >
-                    <Text style={{ color: "#fff" }}>Obriši</Text>
-                  </Pressable>
-                </View>
+                  {messageMenu === msg.id && (
+                    <View
+                      style={{
+                        position: "absolute",
+                        right: 0,
+                        top: 28,
+                        backgroundColor: "#333",
+                        borderRadius: 8,
+                        padding: 4,
+                        zIndex: 100,
+                        minWidth: 120,
+                      }}
+                    >
+                      <Pressable
+                        style={{ padding: 10 }}
+                        onPress={() => {
+                          navigator.clipboard.writeText(msg.text);
+                          setMessageMenu(null);
+                        }}
+                      >
+                        <Text style={{ color: "#fff" }}>Kopiraj</Text>
+                      </Pressable>
+                      <Pressable
+                        style={{ padding: 10 }}
+                        onPress={() => {
+                          setEditingMessage(msg);
+                          setNewMessage(msg.text);
+                          setMessageMenu(null);
+                        }}
+                      >
+                        <Text style={{ color: "#fff" }}>Izmeni</Text>
+                      </Pressable>
+                      <Pressable
+                        style={{ padding: 10 }}
+                        onPress={async () => {
+                          try {
+                            await fetch(`${API}/messages/${msg.id}`, {
+                              method: "DELETE",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ userId }),
+                            });
+                            setMessages((prev) =>
+                              prev.filter((m) => m.id !== msg.id)
+                            );
+                            setMessageMenu(null);
+                          } catch (err) {
+                            console.error(err);
+                          }
+                        }}
+                      >
+                        <Text style={{ color: "#fff" }}>Obriši</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </>
               )}
             </View>
           ))}

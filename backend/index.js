@@ -770,13 +770,12 @@ app.get("/my-chats", async (req, res) => {
             AND m.sender_id != $1
             AND (cm.last_read_at IS NULL OR m.created_at > cm.last_read_at)
         ) AS unread_count,
-        CASE 
+       CASE 
           WHEN c.type = 'private' THEN (
-            SELECT u.name 
+            SELECT STRING_AGG(u.name, ', ')
             FROM chat_members cm2
             JOIN users u ON u.id = cm2.user_id
             WHERE cm2.chat_id = c.id AND cm2.user_id != $1
-            LIMIT 1
           )
           ELSE c.name
         END AS display_name
