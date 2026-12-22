@@ -42,6 +42,9 @@ export default function Chat() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"private" | "group">("group");
   const [showNewPrivate, setShowNewPrivate] = useState(false);
+  const [showJoinGroup, setShowJoinGroup] = useState(false);
+  const [groupSearch, setGroupSearch] = useState("");
+  const [groupChats, setGroupChats] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [searchUser, setSearchUser] = useState("");
   const acceptChat = async (chatId: string) => {
@@ -462,10 +465,15 @@ export default function Chat() {
             onPress={() => {
               if (activeTab === "private") {
                 setShowNewPrivate(true);
-                // Učitaj korisnike
                 fetch(`${API}/users`)
                   .then((r) => r.json())
-                  .then((data) => setUsers(data))
+                  .then(setUsers)
+                  .catch(console.error);
+              } else {
+                setShowJoinGroup(true);
+                fetch(`${API}/group-chats`)
+                  .then((r) => r.json())
+                  .then(setGroupChats)
                   .catch(console.error);
               }
             }}
@@ -589,6 +597,75 @@ export default function Chat() {
               onPress={() => {
                 setShowNewPrivate(false);
                 setSearchUser("");
+              }}
+            >
+              <Text>Zatvori</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      {showJoinGroup && (
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modal, { maxHeight: "70%" }]}>
+            <Text style={styles.modalTitle}>Pridruži se grupnom chatu</Text>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Pretraži po gradu ili imenu..."
+              value={groupSearch}
+              onChangeText={setGroupSearch}
+            />
+
+            <ScrollView style={{ maxHeight: 300, marginVertical: 10 }}>
+              {groupChats
+                .filter(
+                  (c) =>
+                    c.name?.toLowerCase().includes(groupSearch.toLowerCase()) ||
+                    c.city?.toLowerCase().includes(groupSearch.toLowerCase())
+                )
+                .map((chat) => (
+                  <Pressable
+                    key={chat.id}
+                    style={{
+                      padding: 12,
+                      borderBottomWidth: 1,
+                      borderBottomColor: "#eee",
+                    }}
+                    onPress={async () => {
+                      try {
+                        await fetch(`${API}/chats/${chat.id}/join`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ userId }),
+                        });
+                        setShowJoinGroup(false);
+                        setGroupSearch("");
+                        const res = await fetch(
+                          `${API}/my-chats?userId=${userId}`
+                        );
+                        setRooms(await res.json());
+                      } catch (err) {
+                        console.error(err);
+                      }
+                    }}
+                  >
+                    <Text style={{ fontWeight: "600" }}>{chat.name}</Text>
+                    <Text style={{ color: "#666", fontSize: 13 }}>
+                      {chat.city}
+                    </Text>
+                  </Pressable>
+                ))}
+            </ScrollView>
+
+            <Pressable
+              style={[
+                styles.modalBtn,
+                { backgroundColor: "#ccc", alignSelf: "center" },
+              ]}
+              onPress={() => {
+                setShowJoinGroup(false);
+                setGroupSearch("");
               }}
             >
               <Text>Zatvori</Text>

@@ -1122,6 +1122,38 @@ app.post("/chats", async (req, res) => {
   }
 });
 
+// Dohvati sve grupne chatove
+app.get("/group-chats", async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, name, city FROM chats WHERE type = 'group' ORDER BY name`
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška" });
+  }
+});
+
+// Pridruži se grupnom chatu
+app.post("/chats/:id/join", async (req, res) => {
+  const { id } = req.params;
+  const { userId } = req.body;
+
+  try {
+    await pool.query(
+      `INSERT INTO chat_members (chat_id, user_id, status) 
+       VALUES ($1, $2, 'accepted')
+       ON CONFLICT (chat_id, user_id) DO NOTHING`,
+      [id, userId]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška" });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server radi na portu ${PORT}`);
