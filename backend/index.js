@@ -478,6 +478,40 @@ app.post("/apartments", async (req, res) => {
       }
     }
 
+    if (city && owner_id) {
+      try {
+        const existingChat = await pool.query(
+          `SELECT id FROM chats WHERE type = 'group' AND city = $1 LIMIT 1`,
+          [city]
+        );
+
+        let chatId;
+        if (existingChat.rows.length > 0) {
+          chatId = existingChat.rows[0].id;
+        } else {
+          const newChat = await pool.query(
+            `INSERT INTO chats (name, type, city) VALUES ($1, 'group', $2) RETURNING id`,
+            [`Chat ${city}`, city]
+          );
+          chatId = newChat.rows[0].id;
+        }
+
+        const alreadyMember = await pool.query(
+          `SELECT 1 FROM chat_members WHERE chat_id = $1 AND user_id = $2`,
+          [chatId, owner_id]
+        );
+
+        if (alreadyMember.rows.length === 0) {
+          await pool.query(
+            `INSERT INTO chat_members (chat_id, user_id, status) VALUES ($1, $2, 'accepted')`,
+            [chatId, owner_id]
+          );
+        }
+      } catch (err) {
+        console.error("Greška pri dodavanju vlasnika u gradski chat:", err);
+      }
+    }
+
     res.status(201).json({ ...apartment, images: images || [] });
   } catch (err) {
     console.error(err);
