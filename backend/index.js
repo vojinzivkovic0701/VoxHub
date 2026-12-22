@@ -973,16 +973,28 @@ app.post("/chats/:id/accept", async (req, res) => {
       [id, userId]
     );
 
-    // Obavesti oba člana
+    // Uzmi sve članove
     const members = await pool.query(
-      "SELECT user_id FROM chat_members WHERE chat_id = $1",
+      `SELECT user_id FROM chat_members WHERE chat_id = $1`,
       [id]
     );
 
+    const usersResult = await pool.query(
+      `SELECT id, name FROM users WHERE id = ANY($1)`,
+      [members.rows.map((m) => m.user_id)]
+    );
+
+    // Obavesti sve članove sa ažuriranim imenom
     members.rows.forEach((m) => {
+      const otherNames = usersResult.rows
+        .filter((u) => u.id !== m.user_id)
+        .map((u) => u.name)
+        .join(", ");
+
       io.to(`user-${m.user_id}`).emit("chat-updated", {
         id,
         status: "accepted",
+        display_name: otherNames || "Privatni grupni chat",
       });
     });
 
