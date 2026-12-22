@@ -48,6 +48,40 @@ const pool = new Pool({
   },
 });
 
+async function cleanupCityChat(city) {
+  if (!city) return;
+
+  try {
+    const chatResult = await pool.query(
+      `SELECT id FROM chats WHERE type = 'group' AND city = $1 LIMIT 1`,
+      [city]
+    );
+
+    if (chatResult.rows.length === 0) return;
+
+    const chatId = chatResult.rows[0].id;
+
+    const usersFromCity = await pool.query(
+      `SELECT 1 FROM users WHERE city = $1 LIMIT 1`,
+      [city]
+    );
+
+    const apartmentsInCity = await pool.query(
+      `SELECT 1 FROM apartments WHERE city = $1 LIMIT 1`,
+      [city]
+    );
+
+    if (usersFromCity.rows.length === 0 && apartmentsInCity.rows.length === 0) {
+      await pool.query("DELETE FROM messages WHERE chat_id = $1", [chatId]);
+      await pool.query("DELETE FROM chat_members WHERE chat_id = $1", [chatId]);
+      await pool.query("DELETE FROM chats WHERE id = $1", [chatId]);
+      console.log(`Obrisan prazan grupni chat za grad: ${city}`);
+    }
+  } catch (err) {
+    console.error("Greška u cleanupCityChat:", err);
+  }
+}
+
 // Email transporter
 const transporter = nodemailer.createTransport({
   service: "gmail",
@@ -535,6 +569,12 @@ app.delete("/apartments/:id", async (req, res) => {
 
     if (result.rowCount === 0) {
       return res.status(404).json({ error: "Nekretnina nije pronađena" });
+    }
+
+    // Očisti grupni chat grada ako više nema nikoga
+    const deleted = result.rows[0];
+    if (deleted.city) {
+      await cleanupCityChat(deleted.city);
     }
 
     res.json({ message: "Nekretnina uspešno obrisana" });
