@@ -878,10 +878,6 @@ app.post("/chats/:id/messages", async (req, res) => {
   }
 });
 
-deleteOldMessages();
-
-setInterval(deleteOldMessages, 6 * 60 * 60 * 1000);
-
 app.post("/chats/:id/read", async (req, res) => {
   const { id } = req.params;
   const { userId } = req.body;
