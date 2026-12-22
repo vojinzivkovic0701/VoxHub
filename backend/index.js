@@ -993,8 +993,9 @@ app.post("/chats/:id/accept", async (req, res) => {
 
       io.to(`user-${m.user_id}`).emit("chat-updated", {
         id,
-        status: "accepted",
         display_name: otherNames || "Privatni grupni chat",
+        // Status šalji samo onome koji je prihvatio
+        ...(m.user_id === userId ? { status: "accepted" } : {}),
       });
     });
 

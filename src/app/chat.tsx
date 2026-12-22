@@ -463,6 +463,7 @@ export default function Chat() {
 
                   {(room.type === "group" ||
                     (room.type === "private" &&
+                      room.status !== "pending" &&
                       room.display_name?.includes(","))) && (
                     <Pressable
                       onPress={() => setChatToLeave(room)}
