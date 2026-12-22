@@ -167,6 +167,8 @@ app.post("/register", async (req, res) => {
 // VERIFIKACIJA EMAIL-a
 app.get("/verify-email", async (req, res) => {
   const { token } = req.query;
+  console.log("=== VERIFY EMAIL ===");
+  console.log("Token:", token);
 
   if (!token) {
     return res.status(400).send("Token nije prosleđen");
@@ -181,6 +183,9 @@ app.get("/verify-email", async (req, res) => {
       [token]
     );
 
+    console.log("Row count:", result.rowCount);
+    console.log("User:", result.rows[0]);
+
     if (result.rowCount === 0) {
       return res.status(400).send("Nevažeći ili već iskorišćen token");
     }
@@ -188,14 +193,15 @@ app.get("/verify-email", async (req, res) => {
     const user = result.rows[0];
 
     if (user.city) {
+      console.log("Grad postoji:", user.city);
       try {
-        let chatId;
-
         const existingChat = await pool.query(
           `SELECT id FROM chats WHERE type = 'group' AND city = $1 LIMIT 1`,
           [user.city]
         );
+        console.log("Existing chat:", existingChat.rows);
 
+        let chatId;
         if (existingChat.rows.length > 0) {
           chatId = existingChat.rows[0].id;
         } else {
@@ -204,9 +210,9 @@ app.get("/verify-email", async (req, res) => {
             [`Chat ${user.city}`, user.city]
           );
           chatId = newChat.rows[0].id;
+          console.log("Kreiran novi chat:", chatId);
         }
 
-        // Proveri da li je već član
         const alreadyMember = await pool.query(
           `SELECT 1 FROM chat_members WHERE chat_id = $1 AND user_id = $2`,
           [chatId, user.id]
@@ -217,11 +223,13 @@ app.get("/verify-email", async (req, res) => {
             `INSERT INTO chat_members (chat_id, user_id, status) VALUES ($1, $2, 'accepted')`,
             [chatId, user.id]
           );
+          console.log("Dodat u chat_members");
         }
       } catch (chatErr) {
-        console.error("Greška pri dodavanju u grupni chat:", chatErr);
-        // Ne prekidaj verifikaciju ako chat ne uspe
+        console.error("GREŠKA U CHAT DELU:", chatErr);
       }
+    } else {
+      console.log("Nema grada");
     }
 
     res.send(`
@@ -233,7 +241,7 @@ app.get("/verify-email", async (req, res) => {
       </html>
     `);
   } catch (err) {
-    console.error(err);
+    console.error("GLAVNA GREŠKA:", err);
     res.status(500).send("Greška pri verifikaciji");
   }
 });
