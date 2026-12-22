@@ -88,6 +88,8 @@ export default function Chat() {
 
   const [selectedRoom, setSelectedRoom] = useState<ChatRoom | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [messageMenu, setMessageMenu] = useState<string | null>(null);
+  const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const [newMessage, setNewMessage] = useState("");
 
   // Učitaj chatove
@@ -173,10 +175,26 @@ export default function Chat() {
       setMessages((prev) => [...prev, message]);
     };
 
+    const handleMessageUpdated = (updated: any) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === updated.id ? { ...m, text: updated.text } : m
+        )
+      );
+    };
+
+    const handleMessageDeleted = (data: any) => {
+      setMessages((prev) => prev.filter((m) => m.id !== data.id));
+    };
+
     socket.on("new-message", handleNewMessage);
+    socket.on("message-updated", handleMessageUpdated);
+    socket.on("message-deleted", handleMessageDeleted);
 
     return () => {
       socket.off("new-message", handleNewMessage);
+      socket.off("message-updated", handleMessageUpdated);
+      socket.off("message-deleted", handleMessageDeleted);
     };
   }, [selectedRoom]);
 
@@ -221,22 +239,36 @@ export default function Chat() {
   const sendMessage = async () => {
     if (!newMessage.trim() || !selectedRoom || !userId) return;
 
-    // Auto-prihvatanje ako je pending
     if (selectedRoom.status === "pending") {
       await acceptChat(selectedRoom.id);
     }
 
     try {
-      const res = await fetch(`${API}/chats/${selectedRoom.id}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          senderId: userId,
-          text: newMessage,
-        }),
-      });
-
-      const msg = await res.json();
+      if (editingMessage) {
+        // Izmena postojeće poruke
+        const res = await fetch(`${API}/messages/${editingMessage.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: newMessage, userId }),
+        });
+        const updated = await res.json();
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === editingMessage.id ? { ...m, text: updated.text } : m
+          )
+        );
+        setEditingMessage(null);
+      } else {
+        // Nova poruka
+        await fetch(`${API}/chats/${selectedRoom.id}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            senderId: userId,
+            text: newMessage,
+          }),
+        });
+      }
       setNewMessage("");
     } catch (err) {
       console.error(err);
@@ -277,6 +309,7 @@ export default function Chat() {
                 msg.sender_id === userId
                   ? styles.myMessage
                   : styles.otherMessage,
+                { position: "relative" },
               ]}
             >
               {msg.sender_id !== userId && (
@@ -289,6 +322,77 @@ export default function Chat() {
               >
                 {msg.text}
               </Text>
+
+              {msg.sender_id === userId && (
+                <Pressable
+                  onPress={() =>
+                    setMessageMenu(messageMenu === msg.id ? null : msg.id)
+                  }
+                  style={{
+                    position: "absolute",
+                    right: -28,
+                    top: 8,
+                    padding: 4,
+                  }}
+                >
+                  <Text style={{ color: "#fff", fontSize: 14 }}>▼</Text>
+                </Pressable>
+              )}
+
+              {messageMenu === msg.id && (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: -140,
+                    top: 30,
+                    backgroundColor: "#333",
+                    borderRadius: 8,
+                    padding: 4,
+                    zIndex: 10,
+                    minWidth: 120,
+                  }}
+                >
+                  <Pressable
+                    style={{ padding: 10 }}
+                    onPress={() => {
+                      navigator.clipboard.writeText(msg.text);
+                      setMessageMenu(null);
+                    }}
+                  >
+                    <Text style={{ color: "#fff" }}>Kopiraj</Text>
+                  </Pressable>
+                  <Pressable
+                    style={{ padding: 10 }}
+                    onPress={() => {
+                      setEditingMessage(msg);
+                      setNewMessage(msg.text);
+                      setMessageMenu(null);
+                    }}
+                  >
+                    <Text style={{ color: "#fff" }}>Izmeni</Text>
+                  </Pressable>
+                  <Pressable
+                    style={{ padding: 10 }}
+                    onPress={async () => {
+                      try {
+                        await fetch(`${API}/messages/${msg.id}`, {
+                          method: "DELETE",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ userId }),
+                        });
+                        setMessages((prev) =>
+                          prev.filter((m) => m.id !== msg.id)
+                        );
+                        setMessageMenu(null);
+                      } catch (err) {
+                        console.error(err);
+                      }
+                    }}
+                  >
+                    <Text style={{ color: "#fff" }}>Obriši</Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
           ))}
         </ScrollView>

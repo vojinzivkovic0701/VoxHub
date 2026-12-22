@@ -1230,6 +1230,56 @@ app.post("/chats/:id/leave", async (req, res) => {
   }
 });
 
+// Izmeni poruku
+app.patch("/messages/:id", async (req, res) => {
+  const { id } = req.params;
+  const { text, userId } = req.body;
+
+  try {
+    const result = await pool.query(
+      `UPDATE messages SET text = $1 WHERE id = $2 AND sender_id = $3 RETURNING *`,
+      [text, id, userId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Poruka nije pronađena" });
+    }
+
+    const message = result.rows[0];
+    io.to(message.chat_id).emit("message-updated", message);
+    res.json(message);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška" });
+  }
+});
+
+// Obriši poruku
+app.delete("/messages/:id", async (req, res) => {
+  const { id } = req.params;
+  const { userId } = req.body;
+
+  try {
+    const msg = await pool.query(
+      `SELECT chat_id FROM messages WHERE id = $1 AND sender_id = $2`,
+      [id, userId]
+    );
+
+    if (msg.rows.length === 0) {
+      return res.status(404).json({ error: "Poruka nije pronađena" });
+    }
+
+    const chatId = msg.rows[0].chat_id;
+    await pool.query("DELETE FROM messages WHERE id = $1", [id]);
+
+    io.to(chatId).emit("message-deleted", { id, chatId });
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška" });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server radi na portu ${PORT}`);
