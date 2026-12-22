@@ -174,12 +174,49 @@ app.get("/verify-email", async (req, res) => {
 
   try {
     const result = await pool.query(
-      "UPDATE users SET is_verified = true, verification_token = null WHERE verification_token = $1 RETURNING id",
+      `UPDATE users 
+       SET is_verified = true, verification_token = null 
+       WHERE verification_token = $1 
+       RETURNING id, name, city, role`,
       [token]
     );
 
     if (result.rowCount === 0) {
       return res.status(400).send("Nevažeći ili već iskorišćen token");
+    }
+
+    const user = result.rows[0];
+
+    // Ako korisnik ima grad, dodaj ga u grupni chat tog grada
+    if (user.city) {
+      // Proveri da li grupni chat za taj grad već postoji
+      const existingChat = await pool.query(
+        `SELECT id FROM chats WHERE type = 'group' AND city = $1 LIMIT 1`,
+        [user.city]
+      );
+
+      let chatId;
+
+      if (existingChat.rows.length > 0) {
+        chatId = existingChat.rows[0].id;
+      } else {
+        // Kreiraj novi grupni chat za grad
+        const newChat = await pool.query(
+          `INSERT INTO chats (name, type, city) 
+           VALUES ($1, 'group', $2) 
+           RETURNING id`,
+          [`Chat ${user.city}`, user.city]
+        );
+        chatId = newChat.rows[0].id;
+      }
+
+      // Dodaj korisnika u chat (ako već nije član)
+      await pool.query(
+        `INSERT INTO chat_members (chat_id, user_id, status) 
+         VALUES ($1, $2, 'accepted')
+         ON CONFLICT (chat_id, user_id) DO NOTHING`,
+        [chatId, user.id]
+      );
     }
 
     res.send(`
@@ -257,7 +294,7 @@ app.post("/update-city", async (req, res) => {
 
   try {
     const result = await pool.query(
-      "UPDATE users SET city = $1 WHERE email = $2 RETURNING id, email, name, role, city",
+      `UPDATE users SET city = $1 WHERE email = $2 RETURNING id, email, name, role, city`,
       [city || null, email]
     );
 
@@ -265,7 +302,36 @@ app.post("/update-city", async (req, res) => {
       return res.status(404).json({ error: "Korisnik nije pronađen" });
     }
 
-    res.json({ message: "Grad ažuriran", user: result.rows[0] });
+    const user = result.rows[0];
+
+    // Ako ima grad, dodaj ga u grupni chat
+    if (user.city) {
+      const existingChat = await pool.query(
+        `SELECT id FROM chats WHERE type = 'group' AND city = $1 LIMIT 1`,
+        [user.city]
+      );
+
+      let chatId;
+
+      if (existingChat.rows.length > 0) {
+        chatId = existingChat.rows[0].id;
+      } else {
+        const newChat = await pool.query(
+          `INSERT INTO chats (name, type, city) VALUES ($1, 'group', $2) RETURNING id`,
+          [`Chat ${user.city}`, user.city]
+        );
+        chatId = newChat.rows[0].id;
+      }
+
+      await pool.query(
+        `INSERT INTO chat_members (chat_id, user_id, status) 
+         VALUES ($1, $2, 'accepted')
+         ON CONFLICT (chat_id, user_id) DO NOTHING`,
+        [chatId, user.id]
+      );
+    }
+
+    res.json({ message: "Grad ažuriran", user });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Greška pri ažuriranju grada" });

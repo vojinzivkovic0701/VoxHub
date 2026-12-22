@@ -43,6 +43,7 @@ export default function Login() {
           password,
           name: name || email.split("@")[0],
           role,
+          city: city || null,
         }),
       });
 
@@ -58,7 +59,6 @@ export default function Login() {
         const roles: string[] = data.user.roles || [];
         const selectedRole = (role as string)?.toLowerCase() || "turista";
 
-        // Ako korisnik nema izabranu ulogu, koristi prvu iz baze
         const finalRole = roles.includes(selectedRole)
           ? selectedRole
           : roles[0] || selectedRole;
@@ -171,6 +171,14 @@ export default function Login() {
             placeholder="Unesi ime"
             value={name}
             onChangeText={setName}
+          />
+
+          <Text style={styles.label}>Grad</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="npr. Zlatibor, Beograd..."
+            value={city}
+            onChangeText={setCity}
           />
         </>
       )}

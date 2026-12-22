@@ -348,7 +348,6 @@ export default function Chat() {
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Chatovi</Text>
-      <Text style={styles.sub}>Grupe i privatne poruke</Text>
 
       {/* Taba */}
       <View style={styles.tabContainer}>
