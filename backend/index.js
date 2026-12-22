@@ -187,36 +187,41 @@ app.get("/verify-email", async (req, res) => {
 
     const user = result.rows[0];
 
-    // Ako korisnik ima grad, dodaj ga u grupni chat tog grada
     if (user.city) {
-      // Proveri da li grupni chat za taj grad već postoji
-      const existingChat = await pool.query(
-        `SELECT id FROM chats WHERE type = 'group' AND city = $1 LIMIT 1`,
-        [user.city]
-      );
+      try {
+        let chatId;
 
-      let chatId;
-
-      if (existingChat.rows.length > 0) {
-        chatId = existingChat.rows[0].id;
-      } else {
-        // Kreiraj novi grupni chat za grad
-        const newChat = await pool.query(
-          `INSERT INTO chats (name, type, city) 
-           VALUES ($1, 'group', $2) 
-           RETURNING id`,
-          [`Chat ${user.city}`, user.city]
+        const existingChat = await pool.query(
+          `SELECT id FROM chats WHERE type = 'group' AND city = $1 LIMIT 1`,
+          [user.city]
         );
-        chatId = newChat.rows[0].id;
-      }
 
-      // Dodaj korisnika u chat (ako već nije član)
-      await pool.query(
-        `INSERT INTO chat_members (chat_id, user_id, status) 
-         VALUES ($1, $2, 'accepted')
-         ON CONFLICT (chat_id, user_id) DO NOTHING`,
-        [chatId, user.id]
-      );
+        if (existingChat.rows.length > 0) {
+          chatId = existingChat.rows[0].id;
+        } else {
+          const newChat = await pool.query(
+            `INSERT INTO chats (name, type, city) VALUES ($1, 'group', $2) RETURNING id`,
+            [`Chat ${user.city}`, user.city]
+          );
+          chatId = newChat.rows[0].id;
+        }
+
+        // Proveri da li je već član
+        const alreadyMember = await pool.query(
+          `SELECT 1 FROM chat_members WHERE chat_id = $1 AND user_id = $2`,
+          [chatId, user.id]
+        );
+
+        if (alreadyMember.rows.length === 0) {
+          await pool.query(
+            `INSERT INTO chat_members (chat_id, user_id, status) VALUES ($1, $2, 'accepted')`,
+            [chatId, user.id]
+          );
+        }
+      } catch (chatErr) {
+        console.error("Greška pri dodavanju u grupni chat:", chatErr);
+        // Ne prekidaj verifikaciju ako chat ne uspe
+      }
     }
 
     res.send(`
