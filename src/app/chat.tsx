@@ -455,6 +455,30 @@ export default function Chat() {
                       <Text style={{ fontSize: 18, color: "#e91e63" }}>🗑️</Text>
                     </Pressable>
                   )}
+
+                  {room.type === "group" && (
+                    <Pressable
+                      onPress={async () => {
+                        try {
+                          await fetch(`${API}/chats/${room.id}/leave`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ userId }),
+                          });
+                          setRooms((prev) =>
+                            prev.filter((r) => r.id !== room.id)
+                          );
+                        } catch (err) {
+                          console.error(err);
+                        }
+                      }}
+                      style={{ padding: 8, marginLeft: 8 }}
+                    >
+                      <Text style={{ fontSize: 16, color: "#e91e63" }}>
+                        Izađi
+                      </Text>
+                    </Pressable>
+                  )}
                 </View>
               );
             })

@@ -1154,6 +1154,34 @@ app.post("/chats/:id/join", async (req, res) => {
   }
 });
 
+app.post("/chats/:id/leave", async (req, res) => {
+  const { id } = req.params;
+  const { userId } = req.body;
+
+  try {
+    await pool.query(
+      `DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2`,
+      [id, userId]
+    );
+
+    // Proveri da li je chat ostao prazan
+    const remaining = await pool.query(
+      `SELECT 1 FROM chat_members WHERE chat_id = $1 LIMIT 1`,
+      [id]
+    );
+
+    if (remaining.rows.length === 0) {
+      await pool.query("DELETE FROM messages WHERE chat_id = $1", [id]);
+      await pool.query("DELETE FROM chats WHERE id = $1", [id]);
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Greška" });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server radi na portu ${PORT}`);
