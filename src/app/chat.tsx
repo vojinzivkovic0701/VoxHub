@@ -81,8 +81,6 @@ export default function Chat() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
       });
-      setRooms((prev) => prev.filter((r) => r.id !== chatId));
-      if (selectedRoom?.id === chatId) setSelectedRoom(null);
     } catch (err) {
       console.error(err);
     }

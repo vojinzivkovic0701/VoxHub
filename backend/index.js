@@ -999,18 +999,56 @@ app.post("/chats/:id/decline", async (req, res) => {
   const { userId } = req.body;
 
   try {
-    const membersResult = await pool.query(
-      "SELECT user_id FROM chat_members WHERE chat_id = $1",
+    // Ukloni samo ovog korisnika
+    await pool.query(
+      `DELETE FROM chat_members WHERE chat_id = $1 AND user_id = $2`,
+      [id, userId]
+    );
+
+    // Proveri koliko članova je ostalo
+    const remaining = await pool.query(
+      `SELECT user_id, status FROM chat_members WHERE chat_id = $1`,
       [id]
     );
 
-    await pool.query("DELETE FROM messages WHERE chat_id = $1", [id]);
-    await pool.query("DELETE FROM chat_members WHERE chat_id = $1", [id]);
-    await pool.query("DELETE FROM chats WHERE id = $1", [id]);
+    // Ako je ostao samo kreator (ili niko), obriši chat
+    const acceptedOrPending = remaining.rows.filter(
+      (m) => m.status === "accepted" || m.status === "pending"
+    );
 
-    membersResult.rows.forEach((m) => {
-      io.to(`user-${m.user_id}`).emit("chat-deleted", { id });
-    });
+    if (acceptedOrPending.length <= 1) {
+      // Obriši chat
+      await pool.query("DELETE FROM messages WHERE chat_id = $1", [id]);
+      await pool.query("DELETE FROM chat_members WHERE chat_id = $1", [id]);
+      await pool.query("DELETE FROM chats WHERE id = $1", [id]);
+
+      // Obavesti sve koji su bili članovi
+      remaining.rows.forEach((m) => {
+        io.to(`user-${m.user_id}`).emit("chat-deleted", { id });
+      });
+      io.to(`user-${userId}`).emit("chat-deleted", { id });
+    } else {
+      // Obavesti samo onog koji je odbio
+      io.to(`user-${userId}`).emit("chat-deleted", { id });
+
+      // Obavesti ostale da je neko izašao (osveži display_name)
+      const usersResult = await pool.query(
+        `SELECT id, name FROM users WHERE id = ANY($1)`,
+        [remaining.rows.map((m) => m.user_id)]
+      );
+
+      remaining.rows.forEach((m) => {
+        const otherNames = usersResult.rows
+          .filter((u) => u.id !== m.user_id)
+          .map((u) => u.name)
+          .join(", ");
+
+        io.to(`user-${m.user_id}`).emit("chat-updated", {
+          id,
+          display_name: otherNames || "Privatni grupni chat",
+        });
+      });
+    }
 
     res.json({ success: true });
   } catch (err) {
