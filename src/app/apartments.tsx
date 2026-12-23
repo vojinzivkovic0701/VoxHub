@@ -15,7 +15,17 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { io } from "socket.io-client";
 import ApartmentDetails from "./apartmentDetails";
-const socket = io("https://voxhub.onrender.com");
+const socket = io("https://voxhub.onrender.com", {
+  transports: ["websocket"],
+});
+
+socket.on("connect", () => {
+  console.log("Socket connected:", socket.id);
+});
+
+socket.on("connect_error", (err) => {
+  console.log("Socket error:", err.message);
+});
 
 type Apartment = {
   id: number;
@@ -83,37 +93,23 @@ export default function Apartments({
 
   useEffect(() => {
     const handleCreated = (apt: any) => {
+      console.log("apartment-created primljen:", apt);
       setApartments((prev: any[]) => [apt, ...prev]);
     };
 
     const handleDeleted = (data: { id: string }) => {
+      console.log("apartment-deleted primljen:", data);
       setApartments((prev: any[]) => prev.filter((a) => a.id !== data.id));
-    };
-
-    const handleAccessGranted = (data: {
-      apartmentId: string;
-      userId: string;
-    }) => {
-      // Osveži listu ako je trenutni korisnik
-      if (String(data.userId) === String(userId)) {
-        // Ponovo učitaj apartmane
-        fetch("https://voxhub.onrender.com/apartments")
-          .then((r) => r.json())
-          .then(setApartments)
-          .catch(console.error);
-      }
     };
 
     socket.on("apartment-created", handleCreated);
     socket.on("apartment-deleted", handleDeleted);
-    socket.on("apartment-access-granted", handleAccessGranted);
 
     return () => {
       socket.off("apartment-created", handleCreated);
       socket.off("apartment-deleted", handleDeleted);
-      socket.off("apartment-access-granted", handleAccessGranted);
     };
-  }, [userId]);
+  }, []);
 
   useEffect(() => {
     if (selectedApartment && !isTurista) {
