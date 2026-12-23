@@ -24,6 +24,9 @@ interface Ticket {
   createdAt: string;
   media: string[];
   status: "otvoren" | "u toku" | "zatvoren";
+  user_id?: string | number;
+  created_by_name?: string;
+  created_at?: string;
 }
 
 interface Props {
@@ -38,6 +41,7 @@ export default function Tickets({ role, userName, userId }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
   const [newMedia, setNewMedia] = useState<string[]>([]);
+  const [ticketToDelete, setTicketToDelete] = useState<Ticket | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newApartment, setNewApartment] = useState("");
@@ -76,15 +80,15 @@ export default function Tickets({ role, userName, userId }: Props) {
   const filtered = tickets.filter((t) => {
     const matchesSearch =
       t.title.toLowerCase().includes(search.toLowerCase()) ||
-      t.apartment.toLowerCase().includes(search.toLowerCase()) ||
-      t.location.toLowerCase().includes(search.toLowerCase());
+      (t.apartment || "").toLowerCase().includes(search.toLowerCase()) ||
+      (t.location || "").toLowerCase().includes(search.toLowerCase());
 
     if (!matchesSearch) return false;
 
     if (role !== "vlasnik") return true;
 
-    if (filter === "moji") return t.createdBy === (userName || "vlasnik");
-    return t.createdBy !== (userName || "vlasnik");
+    if (filter === "moji") return t.user_id === userId;
+    return t.user_id !== userId;
   });
 
   if (selectedTicket) {
@@ -113,16 +117,28 @@ export default function Tickets({ role, userName, userId }: Props) {
             <Text style={styles.detailValue}>{selectedTicket.description}</Text>
 
             <Text style={styles.detailLabel}>Apartman</Text>
-            <Text style={styles.detailValue}>{selectedTicket.apartment}</Text>
+            <Text style={styles.detailValue}>
+              {selectedTicket.apartment || "-"}
+            </Text>
 
             <Text style={styles.detailLabel}>Lokacija</Text>
-            <Text style={styles.detailValue}>{selectedTicket.location}</Text>
+            <Text style={styles.detailValue}>
+              {selectedTicket.location || "-"}
+            </Text>
 
             <Text style={styles.detailLabel}>Napravio</Text>
-            <Text style={styles.detailValue}>{selectedTicket.createdBy}</Text>
+            <Text style={styles.detailValue}>
+              {(selectedTicket as any).created_by_name ||
+                selectedTicket.createdBy ||
+                "-"}
+            </Text>
 
             <Text style={styles.detailLabel}>Datum</Text>
-            <Text style={styles.detailValue}>{selectedTicket.createdAt}</Text>
+            <Text style={styles.detailValue}>
+              {(selectedTicket as any).created_at?.split("T")[0] ||
+                selectedTicket.createdAt ||
+                "-"}
+            </Text>
 
             {selectedTicket.media && selectedTicket.media.length > 0 && (
               <>
@@ -148,37 +164,28 @@ export default function Tickets({ role, userName, userId }: Props) {
               </>
             )}
 
-            {role === "vlasnik" &&
-              selectedTicket.createdBy === (userName || "vlasnik") && (
-                <Pressable
-                  onPress={async () => {
-                    await fetch(`${API}/tickets/${selectedTicket.id}`, {
-                      method: "DELETE",
-                    });
-                    setTickets(
-                      tickets.filter((t) => t.id !== selectedTicket.id)
-                    );
-                    setSelectedTicket(null);
-                  }}
+            {role === "vlasnik" && selectedTicket.user_id === userId && (
+              <Pressable
+                onPress={() => setTicketToDelete(selectedTicket)}
+                style={{
+                  backgroundColor: "#ff3b30",
+                  padding: 14,
+                  borderRadius: 12,
+                  alignItems: "center",
+                  marginTop: 24,
+                }}
+              >
+                <Text
                   style={{
-                    backgroundColor: "#ff3b30",
-                    padding: 14,
-                    borderRadius: 12,
-                    alignItems: "center",
-                    marginTop: 24,
+                    color: "white",
+                    fontWeight: "600",
+                    fontSize: 16,
                   }}
                 >
-                  <Text
-                    style={{
-                      color: "white",
-                      fontWeight: "600",
-                      fontSize: 16,
-                    }}
-                  >
-                    Obriši tiket
-                  </Text>
-                </Pressable>
-              )}
+                  Obriši tiket
+                </Text>
+              </Pressable>
+            )}
           </View>
         </ScrollView>
 
@@ -264,6 +271,72 @@ export default function Tickets({ role, userName, userId }: Props) {
             </View>
           </Modal>
         )}
+
+        <Modal visible={!!ticketToDelete} transparent animationType="fade">
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.4)",
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+          >
+            <View
+              style={{
+                backgroundColor: "white",
+                borderRadius: 16,
+                padding: 20,
+                width: "80%",
+                maxWidth: 340,
+              }}
+            >
+              <Text
+                style={{ fontSize: 18, fontWeight: "bold", marginBottom: 12 }}
+              >
+                Obriši tiket
+              </Text>
+              <Text style={{ marginBottom: 20 }}>
+                Da li si siguran da želiš da obrišeš "{ticketToDelete?.title}"?
+              </Text>
+              <View style={{ flexDirection: "row", gap: 12 }}>
+                <Pressable
+                  onPress={() => setTicketToDelete(null)}
+                  style={{
+                    flex: 1,
+                    padding: 12,
+                    borderRadius: 10,
+                    alignItems: "center",
+                    backgroundColor: "#eee",
+                  }}
+                >
+                  <Text>Otkaži</Text>
+                </Pressable>
+                <Pressable
+                  onPress={async () => {
+                    if (!ticketToDelete) return;
+                    await fetch(`${API}/tickets/${ticketToDelete.id}`, {
+                      method: "DELETE",
+                    });
+                    setTickets(
+                      tickets.filter((t) => t.id !== ticketToDelete.id)
+                    );
+                    setTicketToDelete(null);
+                    setSelectedTicket(null);
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: 12,
+                    borderRadius: 10,
+                    alignItems: "center",
+                    backgroundColor: "#dc3545",
+                  }}
+                >
+                  <Text style={{ color: "white" }}>Obriši</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </SafeAreaView>
     );
   }
@@ -345,25 +418,19 @@ export default function Tickets({ role, userName, userId }: Props) {
               <Text style={styles.cardStatus}>{item.status}</Text>
             </Pressable>
 
-            {role === "vlasnik" &&
-              item.createdBy === (userName || "vlasnik") && (
-                <Pressable
-                  onPress={async () => {
-                    await fetch(`${API}/tickets/${item.id}`, {
-                      method: "DELETE",
-                    });
-                    setTickets(tickets.filter((t) => t.id !== item.id));
-                  }}
-                  style={{
-                    position: "absolute",
-                    right: 12,
-                    top: 12,
-                    padding: 8,
-                  }}
-                >
-                  <Text style={{ fontSize: 18 }}>🗑️</Text>
-                </Pressable>
-              )}
+            {role === "vlasnik" && item.user_id === userId && (
+              <Pressable
+                onPress={() => setTicketToDelete(item)}
+                style={{
+                  position: "absolute",
+                  right: 12,
+                  top: 12,
+                  padding: 8,
+                }}
+              >
+                <Text style={{ fontSize: 18 }}>🗑️</Text>
+              </Pressable>
+            )}
           </View>
         )}
         ListEmptyComponent={
@@ -485,6 +552,70 @@ export default function Tickets({ role, userName, userId }: Props) {
           </View>
         </View>
       )}
+
+      <Modal visible={!!ticketToDelete} transparent animationType="fade">
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: "rgba(0,0,0,0.4)",
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: "white",
+              borderRadius: 16,
+              padding: 20,
+              width: "80%",
+              maxWidth: 340,
+            }}
+          >
+            <Text
+              style={{ fontSize: 18, fontWeight: "bold", marginBottom: 12 }}
+            >
+              Obriši tiket
+            </Text>
+            <Text style={{ marginBottom: 20 }}>
+              Da li si siguran da želiš da obrišeš "{ticketToDelete?.title}"?
+            </Text>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <Pressable
+                onPress={() => setTicketToDelete(null)}
+                style={{
+                  flex: 1,
+                  padding: 12,
+                  borderRadius: 10,
+                  alignItems: "center",
+                  backgroundColor: "#eee",
+                }}
+              >
+                <Text>Otkaži</Text>
+              </Pressable>
+              <Pressable
+                onPress={async () => {
+                  if (!ticketToDelete) return;
+                  await fetch(`${API}/tickets/${ticketToDelete.id}`, {
+                    method: "DELETE",
+                  });
+                  setTickets(tickets.filter((t) => t.id !== ticketToDelete.id));
+                  setTicketToDelete(null);
+                  setSelectedTicket(null);
+                }}
+                style={{
+                  flex: 1,
+                  padding: 12,
+                  borderRadius: 10,
+                  alignItems: "center",
+                  backgroundColor: "#dc3545",
+                }}
+              >
+                <Text style={{ color: "white" }}>Obriši</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

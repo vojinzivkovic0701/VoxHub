@@ -1347,7 +1347,7 @@ app.get("/tickets", async (req, res) => {
 
 // POST novi tiket
 app.post("/tickets", async (req, res) => {
-  const { user_id, title, description } = req.body;
+  const { user_id, title, description, apartment, location } = req.body;
 
   if (!user_id || !title) {
     return res.status(400).json({ error: "Nedostaju podaci" });
@@ -1355,10 +1355,10 @@ app.post("/tickets", async (req, res) => {
 
   try {
     const result = await pool.query(
-      `INSERT INTO tickets (user_id, title, description, status)
-       VALUES ($1, $2, $3, 'otvoren')
+      `INSERT INTO tickets (user_id, title, description, apartment, location, status)
+       VALUES ($1, $2, $3, $4, $5, 'otvoren')
        RETURNING *`,
-      [user_id, title, description || null]
+      [user_id, title, description || null, apartment || null, location || null]
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
