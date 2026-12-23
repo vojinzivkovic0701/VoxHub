@@ -1282,6 +1282,47 @@ async function deleteOldMessages() {
 deleteOldMessages();
 setInterval(deleteOldMessages, 6 * 60 * 60 * 1000);
 
+app.get("/accept-access", async (req, res) => {
+  const { apartmentId, email } = req.query;
+
+  if (!apartmentId || !email) {
+    return res.status(400).send("Nedostaju podaci");
+  }
+
+  try {
+    const userResult = await pool.query(
+      "SELECT id FROM users WHERE email = $1",
+      [email]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).send("Korisnik nije pronađen");
+    }
+
+    const userId = userResult.rows[0].id;
+
+    await pool.query(
+      `INSERT INTO apartment_access (apartment_id, user_id) 
+       VALUES ($1, $2) 
+       ON CONFLICT DO NOTHING`,
+      [apartmentId, userId]
+    );
+
+    res.send(`
+      <html>
+        <body style="font-family: Arial; text-align: center; padding: 50px;">
+          <h2 style="color: #28a745;">Pristup je prihvaćen!</h2>
+          <p>Sada možeš da vidiš apartman u aplikaciji.</p>
+          <p>Možeš zatvoriti ovu stranicu.</p>
+        </body>
+      </html>
+    `);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send("Greška pri prihvatanju pristupa");
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server radi na portu ${PORT}`);
