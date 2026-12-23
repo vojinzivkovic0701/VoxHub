@@ -1329,6 +1329,69 @@ app.get("/accept-access", async (req, res) => {
   }
 });
 
+// GET tiketi
+app.get("/tickets", async (req, res) => {
+  const { userId, role } = req.query;
+
+  try {
+    let query = `
+      SELECT t.*, u.name as created_by_name
+      FROM tickets t
+      JOIN users u ON u.id = t.user_id
+    `;
+    const values = [];
+
+    if (role === "vlasnik" && userId) {
+      // Vlasnik vidi svoje + tuđe (sve)
+      // Filter se radi na frontu
+    }
+
+    query += " ORDER BY t.created_at DESC";
+
+    const result = await pool.query(query, values);
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST novi tiket
+app.post("/tickets", async (req, res) => {
+  const { user_id, title, description, apartment, location } = req.body;
+
+  if (!user_id || !title) {
+    return res.status(400).json({ error: "Nedostaju podaci" });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO tickets (user_id, title, description, apartment, location, status)
+       VALUES ($1, $2, $3, $4, $5, 'otvoren')
+       RETURNING *`,
+      [user_id, title, description || null, apartment || null, location || null]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE tiket
+app.delete("/tickets/:id", async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    await pool.query("DELETE FROM tickets WHERE id = $1", [id]);
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server radi na portu ${PORT}`);

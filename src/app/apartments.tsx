@@ -42,6 +42,9 @@ type Apartment = {
   rooms?: number;
   beds?: number;
   forSale?: boolean;
+  owner_name?: string;
+  owner_email?: string;
+  owner_phone?: string;
 };
 
 type PriceRange = { start: string; end: string; price: number };
@@ -506,7 +509,6 @@ export default function Apartments({
         if (rentOrBuy === "rent") {
           setShowPriceSetup(true);
         }
-        setApartments((prev: any[]) => [data, ...prev]);
 
         // Reset
         setAptName("");
@@ -2049,9 +2051,24 @@ export default function Apartments({
                     Lokacija:{" "}
                     {apartmentToDelete.city || apartmentToDelete.location}
                   </Text>
-                  <Text>Vlasnik: {apartmentToDelete.ownerName || "-"}</Text>
-                  <Text>Email: {apartmentToDelete.ownerEmail || "-"}</Text>
-                  <Text>Telefon: {apartmentToDelete.ownerPhone || "-"}</Text>
+                  <Text>
+                    Vlasnik:{" "}
+                    {apartmentToDelete.owner_name ||
+                      apartmentToDelete.ownerName ||
+                      "-"}
+                  </Text>
+                  <Text>
+                    Email:{" "}
+                    {apartmentToDelete.owner_email ||
+                      apartmentToDelete.ownerEmail ||
+                      "-"}
+                  </Text>
+                  <Text>
+                    Telefon:{" "}
+                    {apartmentToDelete.owner_phone ||
+                      apartmentToDelete.ownerPhone ||
+                      "-"}
+                  </Text>
                   <Text style={{ marginTop: 20, fontWeight: "600" }}>
                     Da li si siguran da želiš da obrišeš?
                   </Text>

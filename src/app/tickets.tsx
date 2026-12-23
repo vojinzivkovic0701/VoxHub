@@ -1,5 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FlatList,
   Image,
@@ -26,38 +26,14 @@ interface Ticket {
   status: "otvoren" | "u toku" | "zatvoren";
 }
 
-const MOCK_TICKETS: Ticket[] = [
-  {
-    id: "1",
-    title: "Curenje u kupatilu",
-    description: "Curenje vode ispod umivaonika, treba hitno.",
-    apartment: "Apartman Zlatibor 1",
-    location: "Zlatibor, Čajetina",
-    createdBy: "Petar Petrović",
-    createdAt: "2026-04-10",
-    status: "otvoren",
-    media: [],
-  },
-  {
-    id: "2",
-    title: "Klima ne radi",
-    description: "Klima u dnevnoj sobi ne hladi.",
-    apartment: "Studio Centar",
-    location: "Zlatibor",
-    createdBy: "Ana Anić",
-    createdAt: "2026-04-08",
-    status: "u toku",
-    media: [],
-  },
-];
-
 interface Props {
   role: string;
   userName: string;
+  userId?: string | number;
 }
 
-export default function Tickets({ role, userName }: Props) {
-  const [tickets, setTickets] = useState<Ticket[]>(MOCK_TICKETS);
+export default function Tickets({ role, userName, userId }: Props) {
+  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
@@ -68,6 +44,21 @@ export default function Tickets({ role, userName }: Props) {
   const [newLocation, setNewLocation] = useState("");
   const [filter, setFilter] = useState<"moji" | "tudji">("moji");
   const [fullImageIndex, setFullImageIndex] = useState<number | null>(null);
+
+  const API = "https://voxhub.onrender.com";
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch(`${API}/tickets`);
+        const data = await res.json();
+        setTickets(data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    load();
+  }, []);
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -160,7 +151,10 @@ export default function Tickets({ role, userName }: Props) {
             {role === "vlasnik" &&
               selectedTicket.createdBy === (userName || "vlasnik") && (
                 <Pressable
-                  onPress={() => {
+                  onPress={async () => {
+                    await fetch(`${API}/tickets/${selectedTicket.id}`, {
+                      method: "DELETE",
+                    });
                     setTickets(
                       tickets.filter((t) => t.id !== selectedTicket.id)
                     );
@@ -354,9 +348,12 @@ export default function Tickets({ role, userName }: Props) {
             {role === "vlasnik" &&
               item.createdBy === (userName || "vlasnik") && (
                 <Pressable
-                  onPress={() =>
-                    setTickets(tickets.filter((t) => t.id !== item.id))
-                  }
+                  onPress={async () => {
+                    await fetch(`${API}/tickets/${item.id}`, {
+                      method: "DELETE",
+                    });
+                    setTickets(tickets.filter((t) => t.id !== item.id));
+                  }}
                   style={{
                     position: "absolute",
                     right: 12,
@@ -448,28 +445,35 @@ export default function Tickets({ role, userName }: Props) {
               </Pressable>
 
               <Pressable
-                onPress={() => {
+                onPress={async () => {
                   if (!newTitle.trim()) return;
 
-                  const newTicket: Ticket = {
-                    id: Date.now().toString(),
-                    title: newTitle,
-                    description: newDescription,
-                    apartment: newApartment,
-                    location: newLocation,
-                    createdBy: userName || "vlasnik",
-                    createdAt: new Date().toISOString().split("T")[0],
-                    status: "otvoren",
-                    media: newMedia,
-                  };
+                  try {
+                    const res = await fetch(`${API}/tickets`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        user_id: userId,
+                        title: newTitle,
+                        description: newDescription,
+                        apartment: newApartment,
+                        location: newLocation,
+                      }),
+                    });
 
-                  setTickets([newTicket, ...tickets]);
-                  setNewTitle("");
-                  setNewDescription("");
-                  setNewApartment("");
-                  setNewLocation("");
-                  setNewMedia([]);
-                  setShowForm(false);
+                    if (res.ok) {
+                      const data = await res.json();
+                      setTickets([data, ...tickets]);
+                      setNewTitle("");
+                      setNewDescription("");
+                      setNewApartment("");
+                      setNewLocation("");
+                      setNewMedia([]);
+                      setShowForm(false);
+                    }
+                  } catch (err) {
+                    console.error(err);
+                  }
                 }}
                 style={[styles.formBtn, { backgroundColor: "#007AFF" }]}
               >

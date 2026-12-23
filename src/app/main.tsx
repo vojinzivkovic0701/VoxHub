@@ -1076,7 +1076,7 @@ export default function Main() {
           )}
 
           {activeSection === "tickets" && !isTurista && (
-            <Tickets role={role} userName={userName} />
+            <Tickets role={role} userName={userName} userId={userId} />
           )}
 
           {activeSection === "tech" &&
