@@ -550,6 +550,8 @@ app.post("/apartments", async (req, res) => {
       }
     }
 
+    io.emit("apartment-created", { ...apartment, images: images || [] });
+
     res.status(201).json({ ...apartment, images: images || [] });
   } catch (err) {
     console.error(err);
@@ -580,6 +582,8 @@ app.delete("/apartments/:id", async (req, res) => {
     if (deleted.city) {
       await cleanupCityChat(deleted.city);
     }
+
+    io.emit("apartment-deleted", { id });
 
     res.json({ message: "Nekretnina uspešno obrisana" });
   } catch (err) {
@@ -1307,6 +1311,8 @@ app.get("/accept-access", async (req, res) => {
        ON CONFLICT DO NOTHING`,
       [apartmentId, userId]
     );
+
+    io.emit("apartment-access-granted", { apartmentId, userId });
 
     res.send(`
       <html>
