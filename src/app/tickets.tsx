@@ -64,6 +64,22 @@ export default function Tickets({ role, userName, userId }: Props) {
     load();
   }, []);
 
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch(`${API}/tickets`);
+        const data = await res.json();
+        setTickets(data);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    load();
+
+    const interval = setInterval(load, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.All,
@@ -162,6 +178,43 @@ export default function Tickets({ role, userName, userId }: Props) {
                   ))}
                 </ScrollView>
               </>
+            )}
+
+            {role === "radnik" && (
+              <Pressable
+                onPress={async () => {
+                  if (!userId || !selectedTicket.user_id) return;
+                  try {
+                    const res = await fetch(`${API}/chats`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        type: "private",
+                        members: [userId, selectedTicket.user_id],
+                        createdBy: userId,
+                      }),
+                    });
+                    if (res.ok) {
+                      alert("Chat otvoren! Idi na Chatovi.");
+                    }
+                  } catch (err) {
+                    console.error(err);
+                  }
+                }}
+                style={{
+                  backgroundColor: "#007AFF",
+                  padding: 14,
+                  borderRadius: 12,
+                  alignItems: "center",
+                  marginTop: 16,
+                }}
+              >
+                <Text
+                  style={{ color: "white", fontWeight: "600", fontSize: 16 }}
+                >
+                  Poruke
+                </Text>
+              </Pressable>
             )}
 
             {role === "vlasnik" && selectedTicket.user_id === userId && (
@@ -322,6 +375,8 @@ export default function Tickets({ role, userName, userId }: Props) {
                     );
                     setTicketToDelete(null);
                     setSelectedTicket(null);
+                    const reload = await fetch(`${API}/tickets`);
+                    setTickets(await reload.json());
                   }}
                   style={{
                     flex: 1,
@@ -537,6 +592,8 @@ export default function Tickets({ role, userName, userId }: Props) {
                       setNewLocation("");
                       setNewMedia([]);
                       setShowForm(false);
+                      const reload = await fetch(`${API}/tickets`);
+                      setTickets(await reload.json());
                     }
                   } catch (err) {
                     console.error(err);
@@ -598,9 +655,10 @@ export default function Tickets({ role, userName, userId }: Props) {
                   await fetch(`${API}/tickets/${ticketToDelete.id}`, {
                     method: "DELETE",
                   });
-                  setTickets(tickets.filter((t) => t.id !== ticketToDelete.id));
                   setTicketToDelete(null);
                   setSelectedTicket(null);
+                  const reload = await fetch(`${API}/tickets`);
+                  setTickets(await reload.json());
                 }}
                 style={{
                   flex: 1,
