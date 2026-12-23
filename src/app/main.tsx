@@ -17,6 +17,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { io } from "socket.io-client";
 import Apartments from "./apartments";
 import Chat from "./chat";
 import Favorites from "./favorites";
@@ -24,6 +25,7 @@ import TechSupport from "./tech-support";
 import TechSupportAdmin from "./TechSupportAdmin";
 import Tickets from "./tickets";
 import Workers from "./workers";
+const socket = io("https://voxhub.onrender.com", { transports: ["websocket"] });
 
 export default function Main() {
   type Worker = {
@@ -138,6 +140,27 @@ export default function Main() {
     };
 
     loadApartments();
+  }, []);
+
+  useEffect(() => {
+    const handleCreated = (apt: any) => {
+      setApartments((prev: any[]) => {
+        if (prev.some((a) => a.id === apt.id)) return prev;
+        return [apt, ...prev];
+      });
+    };
+
+    const handleDeleted = (data: { id: string }) => {
+      setApartments((prev: any[]) => prev.filter((a) => a.id !== data.id));
+    };
+
+    socket.on("apartment-created", handleCreated);
+    socket.on("apartment-deleted", handleDeleted);
+
+    return () => {
+      socket.off("apartment-created", handleCreated);
+      socket.off("apartment-deleted", handleDeleted);
+    };
   }, []);
   const [favorites, setFavorites] = useState<number[]>([]);
   // Polja za uređivanje

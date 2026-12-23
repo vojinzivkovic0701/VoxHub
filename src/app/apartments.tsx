@@ -92,26 +92,6 @@ export default function Apartments({
   const [sendingEmail, setSendingEmail] = useState(false);
 
   useEffect(() => {
-    const handleCreated = (apt: any) => {
-      console.log("apartment-created primljen:", apt);
-      setApartments((prev: any[]) => [apt, ...prev]);
-    };
-
-    const handleDeleted = (data: { id: string }) => {
-      console.log("apartment-deleted primljen:", data);
-      setApartments((prev: any[]) => prev.filter((a) => a.id !== data.id));
-    };
-
-    socket.on("apartment-created", handleCreated);
-    socket.on("apartment-deleted", handleDeleted);
-
-    return () => {
-      socket.off("apartment-created", handleCreated);
-      socket.off("apartment-deleted", handleDeleted);
-    };
-  }, []);
-
-  useEffect(() => {
     if (selectedApartment && !isTurista) {
       if (selectedApartment.for_sale || selectedApartment.forSale) {
         // Prodaja → odmah detalji
