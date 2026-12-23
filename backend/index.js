@@ -1267,6 +1267,21 @@ app.delete("/messages/:id", async (req, res) => {
   }
 });
 
+async function deleteOldMessages() {
+  try {
+    const result = await pool.query(
+      `DELETE FROM messages 
+       WHERE created_at < NOW() - INTERVAL '7 days'`
+    );
+    console.log(`Obrisano ${result.rowCount} starih poruka`);
+  } catch (err) {
+    console.error("Greška pri brisanju starih poruka:", err);
+  }
+}
+
+deleteOldMessages();
+setInterval(deleteOldMessages, 6 * 60 * 60 * 1000);
+
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server radi na portu ${PORT}`);
