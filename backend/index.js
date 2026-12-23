@@ -1331,24 +1331,13 @@ app.get("/accept-access", async (req, res) => {
 
 // GET tiketi
 app.get("/tickets", async (req, res) => {
-  const { userId, role } = req.query;
-
   try {
-    let query = `
-      SELECT t.*, u.name as created_by_name
-      FROM tickets t
-      JOIN users u ON u.id = t.user_id
-    `;
-    const values = [];
-
-    if (role === "vlasnik" && userId) {
-      // Vlasnik vidi svoje + tuđe (sve)
-      // Filter se radi na frontu
-    }
-
-    query += " ORDER BY t.created_at DESC";
-
-    const result = await pool.query(query, values);
+    const result = await pool.query(
+      `SELECT t.*, u.name as created_by_name
+       FROM tickets t
+       LEFT JOIN users u ON u.id = t.user_id
+       ORDER BY t.created_at DESC`
+    );
     res.json(result.rows);
   } catch (err) {
     console.error(err);
@@ -1358,7 +1347,7 @@ app.get("/tickets", async (req, res) => {
 
 // POST novi tiket
 app.post("/tickets", async (req, res) => {
-  const { user_id, title, description, apartment, location } = req.body;
+  const { user_id, title, description } = req.body;
 
   if (!user_id || !title) {
     return res.status(400).json({ error: "Nedostaju podaci" });
@@ -1366,12 +1355,11 @@ app.post("/tickets", async (req, res) => {
 
   try {
     const result = await pool.query(
-      `INSERT INTO tickets (user_id, title, description, apartment, location, status)
-       VALUES ($1, $2, $3, $4, $5, 'otvoren')
+      `INSERT INTO tickets (user_id, title, description, status)
+       VALUES ($1, $2, $3, 'otvoren')
        RETURNING *`,
-      [user_id, title, description || null, apartment || null, location || null]
+      [user_id, title, description || null]
     );
-
     res.status(201).json(result.rows[0]);
   } catch (err) {
     console.error(err);
