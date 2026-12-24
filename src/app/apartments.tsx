@@ -13,19 +13,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { io } from "socket.io-client";
+import { apiFetch } from "../lib/api";
 import ApartmentDetails from "./apartmentDetails";
-const socket = io("https://voxhub.onrender.com", {
-  transports: ["websocket"],
-});
-
-socket.on("connect", () => {
-  console.log("Socket connected:", socket.id);
-});
-
-socket.on("connect_error", (err) => {
-  console.log("Socket error:", err.message);
-});
 
 type Apartment = {
   id: number;
@@ -121,8 +110,8 @@ export default function Apartments({
     if (!apartmentToDelete) return;
 
     try {
-      const response = await fetch(
-        `https://voxhub.onrender.com/apartments/${apartmentToDelete.id}`,
+      const response = await apiFetch(
+        `/apartments/${apartmentToDelete.id}`,
         { method: "DELETE" }
       );
 
@@ -149,14 +138,12 @@ export default function Apartments({
 
     setSendingEmail(true);
     try {
-      const res = await fetch("https://voxhub.onrender.com/send-access-email", {
+      const res = await apiFetch("/send-access-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workerEmail,
-          apartmentName: selectedApartment.name,
           apartmentId: selectedApartment.id,
-          ownerName: selectedApartment.ownerName || "vlasnik",
         }),
       });
 
@@ -383,6 +370,19 @@ export default function Apartments({
     return Number(basePrice) || 50;
   };
 
+  // Samo za prikaz pre čuvanja; konačnu cenu računa server.
+  const estimateTotal = (from: string, to: string) => {
+    const hasPrices = selectedApartment?.price_rules;
+    let total = 0;
+    const end = parseDate(to);
+    for (const d = parseDate(from); d < end; d.setDate(d.getDate() + 1)) {
+      total += hasPrices
+        ? getPriceForDate(d.getDate(), d.getMonth(), d.getFullYear())
+        : Number(selectedApartment?.price_per_night) || 50;
+    }
+    return total;
+  };
+
   const getCurrentPrice = (apt: any) => {
     if (!apt.price_rules) return apt.pricePerNight || 0;
 
@@ -478,13 +478,12 @@ export default function Apartments({
     }
 
     try {
-      const res = await fetch("https://voxhub.onrender.com/apartments", {
+      const res = await apiFetch("/apartments", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          owner_id: userId || null,
           name: aptName,
           city: extractCity(aptLocation),
           address: aptLocation,
@@ -555,14 +554,8 @@ export default function Apartments({
             : null,
       };
 
-      console.log("Šaljem:", payload);
-      console.log(
-        "URL:",
-        `https://voxhub.onrender.com/apartments/${editingApartment.id}`
-      );
-
-      const res = await fetch(
-        `https://voxhub.onrender.com/apartments/${editingApartment.id}`,
+      const res = await apiFetch(
+        `/apartments/${editingApartment.id}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -571,8 +564,6 @@ export default function Apartments({
       );
 
       const data = await res.json().catch(() => ({}));
-      console.log("Status:", res.status);
-      console.log("Response:", data);
 
       if (res.ok) {
         alert("Izmene sačuvane!");
@@ -635,19 +626,14 @@ export default function Apartments({
       return;
     }
 
-    const nights = calculateNights(checkInDate, checkOutDate);
-    const total = nights * 50;
-
     try {
-      const res = await fetch("https://voxhub.onrender.com/bookings", {
+      const res = await apiFetch("/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           apartment_id: selectedApartment.id,
           start_date: checkInDate.split(".").reverse().join("-"),
           end_date: checkOutDate.split(".").reverse().join("-"),
-          status: "confirmed",
-          total_price: total,
           guest_name: guestName.trim(),
           guest_phone: guestPhone.trim(),
           guests_count: Number(guestCount) || 1,
@@ -665,7 +651,7 @@ export default function Apartments({
             name: guestName.trim(),
             phone: guestPhone.trim(),
             guests: Number(guestCount) || 1,
-            total,
+            total: Number(data.total_price), // cenu računa server
             id: data.id,
           },
         ]);
@@ -2246,8 +2232,8 @@ export default function Apartments({
                     };
 
                     try {
-                      const res = await fetch(
-                        `https://voxhub.onrender.com/apartments/${selectedApartment.id}`,
+                      const res = await apiFetch(
+                        `/apartments/${selectedApartment.id}`,
                         {
                           method: "PATCH",
                           headers: { "Content-Type": "application/json" },
@@ -2363,7 +2349,7 @@ export default function Apartments({
                         marginTop: 4,
                       }}
                     >
-                      Ukupno: {calculateNights(checkInDate, checkOutDate) * 50}€
+                      Okvirno: {estimateTotal(checkInDate, checkOutDate)}€
                     </Text>
                   </View>
                 ) : null}

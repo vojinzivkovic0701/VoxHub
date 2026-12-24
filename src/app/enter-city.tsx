@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { apiFetch } from "../lib/api";
 
 export default function EnterCity() {
   const { role, name, email } = useLocalSearchParams();
@@ -22,13 +23,12 @@ export default function EnterCity() {
     if (cityValue && email) {
       setLoading(true);
       try {
-        const response = await fetch("http://localhost:5000/update-city", {
+        const response = await apiFetch("/update-city", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            email: email,
             city: cityValue,
           }),
         });

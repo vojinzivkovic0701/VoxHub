@@ -11,10 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { io } from "socket.io-client";
-
-const API = "https://voxhub.onrender.com";
-const socket = io(API);
+import { apiFetch, socket } from "../lib/api";
 
 type ChatRoom = {
   id: string;
@@ -53,10 +50,8 @@ export default function Chat() {
   const [searchUser, setSearchUser] = useState("");
   const acceptChat = async (chatId: string) => {
     try {
-      await fetch(`${API}/chats/${chatId}/accept`, {
+      await apiFetch(`/chats/${chatId}/accept`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
       });
 
       // Ažuriraj listu
@@ -77,10 +72,8 @@ export default function Chat() {
 
   const declineChat = async (chatId: string) => {
     try {
-      await fetch(`${API}/chats/${chatId}/decline`, {
+      await apiFetch(`/chats/${chatId}/decline`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
       });
     } catch (err) {
       console.error(err);
@@ -99,7 +92,7 @@ export default function Chat() {
 
     const loadChats = async () => {
       try {
-        const res = await fetch(`${API}/my-chats?userId=${userId}`);
+        const res = await apiFetch(`/my-chats`);
         const data = await res.json();
         setRooms(data);
 
@@ -150,16 +143,14 @@ export default function Chat() {
     if (!selectedRoom) return;
 
     if (userId) {
-      fetch(`${API}/chats/${selectedRoom.id}/read`, {
+      apiFetch(`/chats/${selectedRoom.id}/read`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
       }).catch(console.error);
     }
 
     const loadMessages = async () => {
       try {
-        const res = await fetch(`${API}/chats/${selectedRoom.id}/messages`);
+        const res = await apiFetch(`/chats/${selectedRoom.id}/messages`);
         const data = await res.json();
         setMessages(data);
       } catch (err) {
@@ -202,8 +193,6 @@ export default function Chat() {
 
   useEffect(() => {
     if (!userId) return;
-
-    socket.emit("join-user", userId);
 
     const onChatCreated = (chat: any) => {
       setRooms((prev) => {
@@ -248,10 +237,10 @@ export default function Chat() {
     try {
       if (editingMessage) {
         // Izmena postojeće poruke
-        const res = await fetch(`${API}/messages/${editingMessage.id}`, {
+        const res = await apiFetch(`/messages/${editingMessage.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: newMessage, userId }),
+          body: JSON.stringify({ text: newMessage }),
         });
         const updated = await res.json();
         setMessages((prev) =>
@@ -262,11 +251,10 @@ export default function Chat() {
         setEditingMessage(null);
       } else {
         // Nova poruka
-        await fetch(`${API}/chats/${selectedRoom.id}/messages`, {
+        await apiFetch(`/chats/${selectedRoom.id}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            senderId: userId,
             text: newMessage,
           }),
         });
@@ -396,10 +384,8 @@ export default function Chat() {
                         style={{ padding: 10 }}
                         onPress={async () => {
                           try {
-                            await fetch(`${API}/messages/${msg.id}`, {
+                            await apiFetch(`/messages/${msg.id}`, {
                               method: "DELETE",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ userId }),
                             });
                             setMessages((prev) =>
                               prev.filter((m) => m.id !== msg.id)
@@ -612,7 +598,7 @@ export default function Chat() {
                 style={[styles.joinBtn, { flex: 1, margin: 0 }]}
                 onPress={() => {
                   setShowNewPrivate(true);
-                  fetch(`${API}/users`)
+                  apiFetch(`/users`)
                     .then((r) => r.json())
                     .then(setUsers)
                     .catch(console.error);
@@ -624,7 +610,7 @@ export default function Chat() {
                 style={[styles.joinBtn, { flex: 1, margin: 0 }]}
                 onPress={() => {
                   setShowNewPrivateGroup(true);
-                  fetch(`${API}/users`)
+                  apiFetch(`/users`)
                     .then((r) => r.json())
                     .then(setUsers)
                     .catch(console.error);
@@ -638,7 +624,7 @@ export default function Chat() {
               style={styles.joinBtn}
               onPress={() => {
                 setShowJoinGroup(true);
-                fetch(`${API}/group-chats`)
+                apiFetch(`/group-chats`)
                   .then((r) => r.json())
                   .then(setGroupChats)
                   .catch(console.error);
@@ -669,10 +655,8 @@ export default function Chat() {
                 style={[styles.modalBtn, { backgroundColor: "#e91e63" }]}
                 onPress={async () => {
                   try {
-                    await fetch(`${API}/chats/${chatToDelete.id}`, {
+                    await apiFetch(`/chats/${chatToDelete.id}`, {
                       method: "DELETE",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ userId }),
                     });
                     setRooms((prev) =>
                       prev.filter((r) => r.id !== chatToDelete.id)
@@ -710,10 +694,8 @@ export default function Chat() {
                 style={[styles.modalBtn, { backgroundColor: "#e91e63" }]}
                 onPress={async () => {
                   try {
-                    await fetch(`${API}/chats/${chatToLeave.id}/leave`, {
+                    await apiFetch(`/chats/${chatToLeave.id}/leave`, {
                       method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ userId }),
                     });
                     setRooms((prev) =>
                       prev.filter((r) => r.id !== chatToLeave.id)
@@ -760,19 +742,16 @@ export default function Chat() {
                     }}
                     onPress={async () => {
                       try {
-                        const res = await fetch(`${API}/chats`, {
+                        const res = await apiFetch(`/chats`, {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({
                             type: "private",
                             members: [userId, user.id],
-                            createdBy: userId,
                           }),
                         });
 
-                        console.log("Status:", res.status);
                         const newChat = await res.json();
-                        console.log("Odgovor:", newChat);
 
                         if (!res.ok) {
                           alert("Greška: " + (newChat.error || "Nepoznata"));
@@ -876,13 +855,12 @@ export default function Chat() {
                 onPress={async () => {
                   if (selectedUsers.length === 0) return;
                   try {
-                    const res = await fetch(`${API}/chats`, {
+                    const res = await apiFetch(`/chats`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({
                         type: "private",
                         members: [userId, ...selectedUsers],
-                        createdBy: userId,
                         isGroup: true,
                       }),
                     });
@@ -935,15 +913,13 @@ export default function Chat() {
                     }}
                     onPress={async () => {
                       try {
-                        await fetch(`${API}/chats/${chat.id}/join`, {
+                        await apiFetch(`/chats/${chat.id}/join`, {
                           method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ userId }),
                         });
                         setShowJoinGroup(false);
                         setGroupSearch("");
-                        const res = await fetch(
-                          `${API}/my-chats?userId=${userId}`
+                        const res = await apiFetch(
+                          `/my-chats`
                         );
                         setRooms(await res.json());
                       } catch (err) {

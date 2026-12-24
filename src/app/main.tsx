@@ -17,7 +17,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { io } from "socket.io-client";
+import { apiFetch, clearSession, getSession, socket } from "../lib/api";
 import Apartments from "./apartments";
 import Chat from "./chat";
 import Favorites from "./favorites";
@@ -25,7 +25,6 @@ import TechSupport from "./tech-support";
 import TechSupportAdmin from "./TechSupportAdmin";
 import Tickets from "./tickets";
 import Workers from "./workers";
-const socket = io("https://voxhub.onrender.com", { transports: ["websocket"] });
 
 export default function Main() {
   type Worker = {
@@ -55,17 +54,16 @@ export default function Main() {
     }
 
     try {
-      const res = await fetch("https://voxhub.onrender.com/chats", {
+      const res = await apiFetch("/chats", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "private",
-          userId: userId,
           otherUserId: selectedApartment.owner_id,
         }),
       });
 
-      const chat = await res.json();
+      if (!res.ok) throw new Error("Chat nije otvoren");
 
       // Prebaci na Chat sekciju i otvori taj chat
       setActiveSection("chat");
@@ -99,7 +97,7 @@ export default function Main() {
   const insets = useSafeAreaInsets();
   const isPhone = Platform.OS !== "web";
   const router = useRouter();
-  const isAdmin = userEmail === "vojin.zivkovic0701@gmail.com";
+  const isAdmin = getSession()?.user.roles.includes("admin") ?? false;
   const isDesktopOwner =
     Platform.OS === "web" && !isTurista && activeSection === "apartments";
 
@@ -124,16 +122,15 @@ export default function Main() {
   useEffect(() => {
     const loadApartments = async () => {
       try {
-        let url = "https://voxhub.onrender.com/apartments";
+        let url = "/apartments";
 
         // Ako je vlasnik, šalji njegov ID
         if (role === "vlasnik" && userId) {
           url += `?owner_id=${userId}`;
         }
 
-        const response = await fetch(url);
-        const data = await response.json();
-        setApartments(data);
+        const response = await apiFetch(url);
+        if (response.ok) setApartments(await response.json());
       } catch (err) {
         console.error(err);
       }
@@ -451,7 +448,10 @@ export default function Main() {
 
           <Pressable
             style={styles.logoutBtn}
-            onPress={() => router.replace("/")}
+            onPress={() => {
+              clearSession();
+              router.replace("/");
+            }}
           >
             <Text style={styles.logoutText}>Odjavi se</Text>
           </Pressable>

@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 
-const API = "https://voxhub.onrender.com";
+import { apiFetch, setSession } from "../lib/api";
 
 export default function Login() {
   const { role } = useLocalSearchParams();
@@ -35,7 +35,7 @@ export default function Login() {
     try {
       const endpoint = isLogin ? "/login" : "/register";
 
-      const response = await fetch(`${API}${endpoint}`, {
+      const response = await apiFetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -56,6 +56,7 @@ export default function Login() {
       }
 
       if (isLogin) {
+        setSession(data);
         const roles: string[] = data.user.roles || [];
         const selectedRole = (role as string)?.toLowerCase() || "turista";
 
@@ -91,7 +92,7 @@ export default function Login() {
   const continueAfterVerification = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API}/login`, {
+      const response = await apiFetch(`/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -105,6 +106,7 @@ export default function Login() {
         return;
       }
 
+      setSession(data);
       const roles: string[] = data.user.roles || [];
       if (roles.includes("turista") || roles.includes("vlasnik")) {
         setPendingUser(data.user);
@@ -124,11 +126,10 @@ export default function Login() {
   const saveCityAndContinue = async () => {
     if (city.trim() && pendingUser) {
       try {
-        await fetch(`${API}/update-city`, {
+        await apiFetch(`/update-city`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            email: pendingUser.email,
             city: city.trim(),
           }),
         });

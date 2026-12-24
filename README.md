@@ -1,56 +1,47 @@
-# Welcome to your Expo app 👋
+# VoxHub
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikacija za izdavanje i prodaju nekretnina, za vlasnike, turiste i radnike.
+React Native + Expo, Node.js + Express, PostgreSQL (Supabase).
 
-## Get started
+Bezbednosna analiza, kontrole i testovi: [docs/OWASP.md](docs/OWASP.md)
 
-1. Install dependencies
+## Proba bez podešavanja
 
-   ```bash
-   npm install
-   ```
+Potreban je Node.js 22 ili noviji. Baza je privremena, a mejlovi se ispisuju u
+terminalu, pa nisu potrebni ni Supabase ni Gmail.
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Prvi terminal, backend:
 
 ```bash
-npm run reset-project
+cd backend
+npm ci
+npm run demo
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Drugi terminal, aplikacija. Kopiraj `.env.example` u `.env.local`, pa:
 
-### Other setup steps
+```bash
+npm ci
+npx expo start --web --port 8081
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Posle registracije otvori link za potvrdu koji se ispisao u prvom terminalu.
 
-## Learn more
+## Rad sa pravom bazom
 
-To learn more about developing your project with Expo, look at the following resources:
+1. Kopiraj `backend/.env.example` u `backend/.env` i popuni vrednosti.
+2. U folderu `backend` pokreni `npm run dev`.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Server se ne pokreće ako nešto obavezno nedostaje ili je `JWT_SECRET` kraći od
+32 znaka. Telefon ne vidi `localhost` računara, pa za Expo Go u `.env.local`
+upiši adresu računara u mreži, npr. `EXPO_PUBLIC_API_URL=http://192.168.1.10:5000`.
 
-## Join the community
+## Testovi
 
-Join our community of developers creating universal apps.
+```bash
+cd backend
+npm test
+npm audit
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Testovi koriste PostgreSQL u memoriji i nikad ne pristupaju pravoj bazi.

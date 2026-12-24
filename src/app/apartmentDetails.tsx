@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { apiFetch } from "../lib/api";
 
 type Props = {
   apartment: any;
@@ -163,26 +164,18 @@ export default function ApartmentDetails({
               return;
             }
 
-            console.log("Šaljem:", {
-              type: "private",
-              userId: userId,
-              otherUserId: apartment.owner_id,
-            });
-
             try {
-              const res = await fetch("https://voxhub.onrender.com/chats", {
+              const res = await apiFetch("/chats", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   type: "private",
-                  userId: userId,
                   otherUserId: apartment.owner_id,
                 }),
               });
 
               const data = await res.json();
-              console.log("Odgovor servera:", data);
-              alert("Chat otvoren");
+              alert(res.ok ? "Chat otvoren" : data.error);
             } catch (err) {
               console.error(err);
               alert("Greška pri otvaranju chata");

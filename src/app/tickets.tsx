@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { apiFetch } from "../lib/api";
 
 interface Ticket {
   id: string;
@@ -49,14 +50,11 @@ export default function Tickets({ role, userName, userId }: Props) {
   const [filter, setFilter] = useState<"moji" | "tudji">("moji");
   const [fullImageIndex, setFullImageIndex] = useState<number | null>(null);
 
-  const API = "https://voxhub.onrender.com";
-
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${API}/tickets`);
-        const data = await res.json();
-        setTickets(data);
+        const res = await apiFetch(`/tickets`);
+        if (res.ok) setTickets(await res.json());
       } catch (err) {
         console.error(err);
       }
@@ -67,9 +65,8 @@ export default function Tickets({ role, userName, userId }: Props) {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${API}/tickets`);
-        const data = await res.json();
-        setTickets(data);
+        const res = await apiFetch(`/tickets`);
+        if (res.ok) setTickets(await res.json());
       } catch (err) {
         console.error(err);
       }
@@ -185,13 +182,12 @@ export default function Tickets({ role, userName, userId }: Props) {
                 onPress={async () => {
                   if (!userId || !selectedTicket.user_id) return;
                   try {
-                    const res = await fetch(`${API}/chats`, {
+                    const res = await apiFetch(`/chats`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({
                         type: "private",
                         members: [userId, selectedTicket.user_id],
-                        createdBy: userId,
                       }),
                     });
                     if (res.ok) {
@@ -367,7 +363,7 @@ export default function Tickets({ role, userName, userId }: Props) {
                 <Pressable
                   onPress={async () => {
                     if (!ticketToDelete) return;
-                    await fetch(`${API}/tickets/${ticketToDelete.id}`, {
+                    await apiFetch(`/tickets/${ticketToDelete.id}`, {
                       method: "DELETE",
                     });
                     setTickets(
@@ -375,8 +371,8 @@ export default function Tickets({ role, userName, userId }: Props) {
                     );
                     setTicketToDelete(null);
                     setSelectedTicket(null);
-                    const reload = await fetch(`${API}/tickets`);
-                    setTickets(await reload.json());
+                    const reload = await apiFetch(`/tickets`);
+                    if (reload.ok) setTickets(await reload.json());
                   }}
                   style={{
                     flex: 1,
@@ -571,11 +567,10 @@ export default function Tickets({ role, userName, userId }: Props) {
                   if (!newTitle.trim()) return;
 
                   try {
-                    const res = await fetch(`${API}/tickets`, {
+                    const res = await apiFetch(`/tickets`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({
-                        user_id: userId,
                         title: newTitle,
                         description: newDescription,
                         apartment: newApartment,
@@ -592,8 +587,8 @@ export default function Tickets({ role, userName, userId }: Props) {
                       setNewLocation("");
                       setNewMedia([]);
                       setShowForm(false);
-                      const reload = await fetch(`${API}/tickets`);
-                      setTickets(await reload.json());
+                      const reload = await apiFetch(`/tickets`);
+                      if (reload.ok) setTickets(await reload.json());
                     }
                   } catch (err) {
                     console.error(err);
@@ -652,13 +647,13 @@ export default function Tickets({ role, userName, userId }: Props) {
               <Pressable
                 onPress={async () => {
                   if (!ticketToDelete) return;
-                  await fetch(`${API}/tickets/${ticketToDelete.id}`, {
+                  await apiFetch(`/tickets/${ticketToDelete.id}`, {
                     method: "DELETE",
                   });
                   setTicketToDelete(null);
                   setSelectedTicket(null);
-                  const reload = await fetch(`${API}/tickets`);
-                  setTickets(await reload.json());
+                  const reload = await apiFetch(`/tickets`);
+                  if (reload.ok) setTickets(await reload.json());
                 }}
                 style={{
                   flex: 1,
